@@ -98,3 +98,9 @@ test('broken messages change nothing and do not stop the match', async (t) => {
   await b.until((m) => m.t === 'shot');
   assert.deepEqual(s.match.players.get(a.id).pos, before); assert.equal(s.match.players.size, 2);
 });
+test('everybody is told which car each player chose', async (t) => {
+  const { url, players: [a] } = await game(t, ['a']), b = await player(`ws://${url}`);
+  b.send({ t: 'join', name: 'b', car: 'armored' });
+  const { players } = await a.until((m) => m.t === 'snap' && m.players.length === 2);
+  assert.deepEqual(players.map((p) => p.car), ['yellow', 'armored']);
+});

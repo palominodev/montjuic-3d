@@ -28,7 +28,7 @@ export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(
     const id = ws.player;
     if (!id) {
       if (m.t !== 'join' || typeof m.name !== 'string') return;
-      const p = match.join(m.name.trim().slice(0, NAME) || 'Jugador');
+      const p = match.join(m.name.trim().slice(0, NAME) || 'Jugador', m.car);
       if (!p) { send(ws, { t: 'full' }); ws.close(); return; }
       ws.player = p.id; sockets.set(p.id, ws); send(ws, { t: 'welcome', id: p.id }); for (const mine of mines) send(ws, mine); flush();
       return;
@@ -65,7 +65,7 @@ export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(
     all({
       t: 'snap', phase: match.phase, left: match.left, winners: match.winners,
       gone: match.pickups.flatMap((k, i) => (k.ready ? [] : [i])),
-      players: [...match.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hp: p.hp, score: p.score, safe: p.safe > 0, on: Object.keys(p.powers.left).filter((k) => p.powers.active(k)), s: p.state })),
+      players: [...match.players.values()].map((p) => ({ id: p.id, name: p.name, car: p.car, color: p.color, hp: p.hp, score: p.score, safe: p.safe > 0, on: Object.keys(p.powers.left).filter((k) => p.powers.active(k)), s: p.state })),
     });
   }, TICK);
   // A connection that dropped without saying so stops answering.

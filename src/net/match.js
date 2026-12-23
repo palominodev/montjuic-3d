@@ -1,4 +1,5 @@
 // Free-for-all rules: health, damage, respawn, shared pickups, points and the end of a match. Runs on the server.
+import { carOf } from '../car/kinds.js';
 import { MINE, POWERS, Pickup, Powers, SPOTS } from '../drive/powerups.js';
 
 export const RULES = {
@@ -18,10 +19,10 @@ export class Match {
 
   drain() { return this.events.splice(0); }
 
-  join(name) {
+  join(name, car) {
     if (this.players.size >= RULES.players) return null;
     const used = [...this.players.values()].map((p) => p.color);
-    const p = { id: this.next++, name, color: RULES.colors.find((c) => !used.includes(c)), score: 0, life: 0, powers: new Powers() };
+    const p = { id: this.next++, name, car: carOf(car), color: RULES.colors.find((c) => !used.includes(c)), score: 0, life: 0, powers: new Powers() };
     this.players.set(p.id, p); this.spawn(p);
     return p;
   }

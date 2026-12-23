@@ -12,12 +12,12 @@ const round = (v) => Math.round(v * 1000) / 1000;
 export const pack = (v) => v.toArray().map(round);
 
 // game: what the drive mode does when told: spawn(spot), restart(), shot(m), missile(m), mine(m), boom(m), gone(id), died(centre), took(power), sync(gone)
-export function createPlay({ scene, camera, model, clear, game }) {
+export function createPlay({ scene, camera, garage, clear, game }) {
   const board = createBoard(), rivals = new Map(), me = { center: new THREE.Vector3(), yaw: 0, hp: 0 };
-  let net = null, life = 0, wait = 0, snap = null, killer = '';
+  let net = null, model = null, life = 0, wait = 0, snap = null, killer = '';
 
   function add(p) {
-    const car = copyCar(model, p.color), caster = new THREE.Group(), shield = bubble('shield', 1);
+    const car = copyCar(garage.get(p.car), p.color), caster = new THREE.Group(), shield = bubble('shield', 1);
     for (const { c } of car.shadows) caster.add(c);
     car.root.add(shield); scene.add(car.root, caster); car.root.visible = caster.visible = false;
     const r = { id: p.id, name: p.name, color: p.color, car, caster, shield, list: [], turned: 0, center: new THREE.Vector3(), yaw: 0, hp: 0, ghost: false, shown: null };
@@ -61,7 +61,8 @@ export function createPlay({ scene, camera, model, clear, game }) {
     get id() { return me.id; },
     find: (id) => (id === me.id ? me : rivals.get(id)),
     send: (m) => net?.send(m),
-    start(connection, id) { net = connection; Object.assign(me, { id, hp: 100 }); life = wait = 0; snap = null; board.show(true); net.on = (m) => receive[m.t]?.(m); },
+    // own: the car being driven, which takes the player's colour.
+    start(connection, id, own) { net = connection; model = own; Object.assign(me, { id, hp: 100 }); life = wait = 0; snap = null; board.show(true); net.on = (m) => receive[m.t]?.(m); },
     stop() { net?.close(); net = null; for (const id of [...rivals.keys()]) remove(id); board.show(false); },
     // First car crossed by a segment, except the one of the player who shoots. aiming: invisible cars do not count.
     crossed(p, d, l, by = me.id, aiming = false) {

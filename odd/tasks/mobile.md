@@ -23,3 +23,4 @@ Approved by the user on 2026-12-23. Branch `feat/celular`, port 4401.
 - L4 "agregale un modo pantalla grande para las partes del navegador no el ocupen espacio en la parte superior"
 - L5 Decision: one car is 880,000 triangles plus its shadow, too many for a phone with four players. On the phone the car is built with less detail; on a computer it is unchanged.
 - L6 Checked with simulated phones (667x331 and 932x430), several fingers at once, and a match of four with a computer. Found and fixed: a tap shorter than a frame did not fire, and full screen asked after building the car could be refused. Computer: same keys, mouse, car detail and shadows. Not checked: a real phone.
+- L7 Reached through Tailscale from the user's phone; "merge y limpieza" approved. The armored car had reached main meanwhile: merged here, built with less detail on phones too, and checked on screen with both cars, a match and the computer version.
