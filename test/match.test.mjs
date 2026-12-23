@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, RULES, blastDamage } from '../src/net/match.js';
+import { SPOTS } from '../src/drive/powerups.js';
 
 const at = (x, y = 0, h = 0) => ({ x, y, h });
 // Two players 100 m apart, past their protection time.
@@ -50,6 +51,9 @@ test('a car comes back at the point farthest from its rivals', () => {
   const { spot } = m.drain().find((e) => e.type === 'spawn');
   const far = ([x, y]) => Math.hypot(x - A.pos.x, y - A.pos.y);
   assert.equal(far(spot), Math.max(...RULES.spawns.map(far)));
+});
+test('nobody comes back on top of a pickup', () => {
+  for (const [x, y] of RULES.spawns) for (const [a, b] of SPOTS) assert.ok(Math.hypot(x - a, y - b) >= 8, `${x},${y} is on ${a},${b}`);
 });
 test('shield stops damage, double damage doubles it and life heals fully', () => {
   const { m, ids: [a, b], p: [A, B] } = duel();

@@ -14,9 +14,9 @@ Approved by the user on 2026-12-23. Branch `feat/multijugador`, port 4401.
 - Out of scope: publishing on the internet, accounts, chat, phones, collision damage between cars, computer rivals.
 
 ## Tasks
-- [ ] T1 Locator rule and on-screen marks in "Conducir" (S5, S7), inline
-- [ ] T2 Match rules: health, damage, respawn, points, end of match (S3, S4, S6), inline
-- [ ] T3 Server and messages: join, full match, relay, leave, shared pickups (S1, S2, S6), inline
+- [x] T1 Locator rule and on-screen marks in "Conducir" (S5, S7), inline, f50f2f7 (on-screen look checked in T5)
+- [x] T2 Match rules: health, damage, respawn, points, end of match (S3, S4, S6), inline, a22f718
+- [x] T3 Server and messages: join, full match, relay, leave, shared pickups (S1, S2, S6), inline, 9bef79c
 - [ ] T4 Client: join screen, rival cars, health, table and result (S1-S7), inline
 - [ ] T5 Two players at once on screen, full tests, build (S1-S7), inline
 

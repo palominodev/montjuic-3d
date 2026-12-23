@@ -5,7 +5,7 @@ export const RULES = {
   players: 4, hp: 100, bullet: 5, blast: 50, full: 2, respawn: 3, protection: 2, points: 10, time: 300, result: 8,
   colors: ['#f7a200', '#2f7bff', '#e0342b', '#2fb457'],
   // x, y, yaw
-  spawns: [[97, 41, 2.31], [5, 2, 0], [-120, 0, 0], [-207, -90, 0.6], [-210, 112, -0.6], [62, 74, -0.8]],
+  spawns: [[97, 41, 2.31], [5, -14, 0], [-190, -78, 0.6], [-210, 124, -0.6], [76, 82, -0.8]],
 };
 
 // Full damage up to 2 m from the centre of the car, none from 7 m on.
@@ -51,9 +51,10 @@ export class Match {
     if (owner.score >= RULES.points) this.finish();
   }
   hit(by, id) { this.hurt(by, this.players.get(id), RULES.bullet); }
-  blast(by, at) {
+  // direct: the player a missile ran into, who takes it whole.
+  blast(by, at, direct) {
     for (const p of this.players.values()) {
-      const damage = blastDamage(Math.hypot(p.pos.x - at.x, p.pos.y - at.y, p.pos.h - at.h));
+      const damage = p.id === direct ? RULES.blast : blastDamage(Math.hypot(p.pos.x - at.x, p.pos.y - at.y, p.pos.h - at.h));
       if (damage) this.hurt(by, p, damage);
     }
   }

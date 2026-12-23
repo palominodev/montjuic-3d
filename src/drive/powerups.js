@@ -1,6 +1,6 @@
 // Power-up rules: what is stored, what is running and for how long.
 export const DURATION = 30, RESPAWN = 20;
-export const MINE = { count: 3, fuse: 1, reach: 7 };
+export const MINE = { count: 3, fuse: 1, reach: 7, car: 4 };
 const TAKE = { side: 3, up: 4 };
 
 // In key order, 1 to 9 and 0. Each lasts DURATION unless it has its own time. Icons are strokes on a 24 x 24 grid.
@@ -18,7 +18,7 @@ export const POWERS = [
 ];
 export const lasts = (id) => POWERS.find((p) => p.id === id).time ?? DURATION;
 // Two of each power, in key order; the first ten are around the start.
-export const SPOTS = [[91, 49], [85, 57], [103, 49], [109, 41], [103, 33], [97, 57], [113, 51], [81, 69], [119, 41], [91, 33],
+export const SPOTS = [[91, 49], [85, 57], [103, 49], [109, 41], [103, 33], [97, 57], [113, 51], [81, 69], [119, 41], [115, 33],
   [62, 74], [94, -14], [5, 2], [-22, 52], [-52, -60], [-128, 0], [-207, -90], [-210, 112], [-87, 58], [150, 120]];
 const zeros = () => Object.fromEntries(POWERS.map(({ id }) => [id, 0]));
 
@@ -59,5 +59,5 @@ export class Pickup {
   update(dt) { this.wait = Math.max(0, this.wait - dt); }
 }
 
-// distances: from the mine to every standing target.
-export const mineTriggered = (age, distances) => age >= MINE.fuse && distances.some((d) => d < MINE.reach);
+// distances: from the mine to every standing target. A rival car has to come closer, or the blast would barely touch it.
+export const mineTriggered = (age, distances, reach = MINE.reach) => age >= MINE.fuse && distances.some((d) => d < reach);

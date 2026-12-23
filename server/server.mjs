@@ -37,7 +37,7 @@ export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(
     else if (m.t === 'mine' && alive && numbers(m.p, 3) && Number.isInteger(m.n)) all({ t: 'mine', n: m.n, p: m.p, by: id }, id);
     else if (m.t === 'boom' && numbers(m.p, 3)) {
       // World coordinates: y up, z south.
-      all({ t: 'boom', p: m.p, n: Number(m.n) || 0, by: id }, id); match.blast(id, { x: m.p[0], y: -m.p[2], h: m.p[1] });
+      all({ t: 'boom', p: m.p, n: Number(m.n) || 0, by: id }, id); match.blast(id, { x: m.p[0], y: -m.p[2], h: m.p[1] }, m.id);
     } else if (m.t === 'hit') match.hit(id, m.id);
     else if (m.t === 'take' && Number.isInteger(m.i)) { if (match.take(id, m.i)) send(ws, { t: 'took', power: match.pickups[m.i].id }); }
     else if (m.t === 'use' && typeof m.id === 'string') match.use(id, m.id);

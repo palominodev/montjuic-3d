@@ -38,6 +38,12 @@ details p{margin:6px 0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#cfdde6;font-size:18px;z-index:9}
 #drive{width:100%;padding:10px;margin:0 0 10px;border-radius:8px;background:#a3401f;color:#fff;font-weight:600}
 #drive:hover{background:#8b3418}
+#multi{width:100%;padding:10px;margin:0 0 10px;border-radius:8px;background:#1f5f7a;color:#fff;font-weight:600}
+#multi:hover{background:#184c62}#multi[hidden],#join[hidden]{display:none}
+#join{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#name{flex:1;min-width:0;font:inherit;padding:7px 9px;border:1px solid #b9a88f;border-radius:6px;background:#fff}
+#enter{padding:7px 12px;border-radius:6px;background:#eadfce}#enter:hover{background:#dccdb6}
+#joinText{width:100%;margin:0;color:#8b3418}#joinText:empty{display:none}
 #hud,#cross{display:none}
 .driving #menu,.driving #info{display:none}
 .driving #hud{display:block}
@@ -74,6 +80,15 @@ details p{margin:6px 0}
 .mark[hidden]{display:none}
 .mark i{display:block;width:20px;height:20px;margin:0 auto 2px;border:3px solid var(--c);transform:rotate(45deg);filter:drop-shadow(0 0 1px #000)}
 .mark.edge i{border:0;background:var(--c);clip-path:polygon(100% 50%,0 0,25% 50%,0 100%)}
+#board,#lifeBox{display:none}.online #board,.online #lifeBox{display:block}.online #points{display:none}
+#lifeBox i{background:#5be37a}
+#board{left:16px;top:16px;min-width:190px}#clock{margin:0 0 6px;font-weight:600}
+#table{list-style:none;margin:0;padding:0}
+#table li{display:flex;align-items:center;gap:8px}#table li::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c)}
+#table span{flex:1;overflow-wrap:anywhere}#table .me{font-weight:700}
+.name{position:absolute;transform:translate(-50%,-100%);padding:1px 8px;border-radius:5px;background:#14181fd9;border-bottom:3px solid var(--c);font-size:13px;white-space:nowrap}
+.name[hidden]{display:none}
+#news{left:50%;top:22%;transform:translateX(-50%);font-size:20px;text-align:center}#news[hidden]{display:none}
 #allDown{left:50%;top:22%;transform:translateX(-50%);font-size:20px}
 #allDown[hidden]{display:none}
 @media(max-width:1370px){#powers{left:320px;transform:none}#keys{white-space:normal;width:44%}}
@@ -89,6 +104,8 @@ details p{margin:6px 0}
   <h1>Castillo de Montjuïc</h1>
   <p>Barcelona, siglo XVIII</p>
   <button id="drive">Conducir</button>
+  <button id="multi" hidden>Multijugador</button>
+  <form id="join" hidden><input id="name" maxlength="16" required placeholder="Tu nombre" aria-label="Tu nombre" autocomplete="off"><button id="enter">Entrar</button><p id="joinText" role="status"></p></form>
   <div id="list"></div>
   <label>Hora <input id="hour" type="range" min="8" max="18" step="0.5" value="10.5"> <span id="hourText"></span></label>
   <label><input id="spin" type="checkbox"> Girar solo</label>
@@ -104,10 +121,13 @@ details p{margin:6px 0}
 </div>
 <div id="info" class="panel" hidden><h2 id="infoTitle"></h2><p id="infoText"></p></div>
 <div id="hud">
-  <div id="marks"></div>
+  <div id="marks"></div><div id="names"></div>
+  <div id="board" class="box"><p id="clock"></p><ol id="table"></ol></div>
+  <div id="news" class="box" hidden></div>
   <div id="points" class="box"><p>Puntos <b id="score">0</b></p><p>Blancos <b id="down"></b></p></div>
   <button id="leave">Salir (Esc)</button>
   <div id="arms" class="box">
+    <div id="lifeBox"><p>Vida <span id="lifeText"></span></p><div class="bar"><i id="lifeBar"></i></div></div>
     <div id="gunBox"><p>Balas <span id="gunText"></span></p><div class="bar"><i id="gunBar"></i></div></div>
     <div id="rocketBox"><p>Misiles <span id="rocketText"></span></p><div class="bar"><i id="rocketBar"></i></div></div>
   </div>

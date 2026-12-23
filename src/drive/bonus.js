@@ -18,6 +18,13 @@ const glow = (color) => new THREE.ShaderMaterial({
   fragmentShader: 'uniform vec3 color; varying vec3 n, v; void main() { float rim = 1.0 - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(color, 0.1 + 0.75 * rim * rim); }',
 });
 
+// Shell of light around a car, in the colour of its power.
+export function bubble(id, size) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), glow(POWERS.find((p) => p.id === id).color));
+  m.scale.set(1.9, 1.5, 3.2).multiplyScalar(size); m.position.y = 0.6; m.visible = false;
+  return m;
+}
+
 export function createBonus({ scene, toon, field, model, caster }) {
   const root = new THREE.Group(), ring = new THREE.TorusGeometry(1.15, 0.07, 10, 48).rotateX(Math.PI / 2); scene.add(root);
   const looks = POWERS.map((p) => ({ icon: badge(p), ring: new THREE.MeshBasicMaterial({ color: p.color }) }));
@@ -30,12 +37,8 @@ export function createBonus({ scene, toon, field, model, caster }) {
 
   const seen = new Map();
   model.root.traverse((o) => { for (const m of [o.material ?? []].flat()) seen.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }); });
-  const bubble = (id, size) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), glow(POWERS.find((p) => p.id === id).color));
-    m.scale.set(1.9, 1.5, 3.2).multiplyScalar(size); m.position.y = 0.6; m.visible = false; model.root.add(m);
-    return [id, m];
-  };
-  const bubbles = [bubble('shield', 1), bubble('life', 0.88)];
+  const bubbles = [['shield', bubble('shield', 1)], ['life', bubble('life', 0.88)]];
+  for (const [, m] of bubbles) model.root.add(m);
   let ghost = false, age = 0;
 
   const mineBody = new THREE.Group(), lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12).translate(0, 0.36, 0), new THREE.MeshBasicMaterial({ color: '#ff3b30' }));
@@ -51,7 +54,8 @@ export function createBonus({ scene, toon, field, model, caster }) {
   return {
     root, pickups,
     mine() { const m = mineBody.clone(); scene.add(m); return m; },
-    collect: (car) => pickups.filter(({ rule }) => rule.take(car)).map(({ rule }) => rule.id),
+    // Places of the pickups taken now.
+    collect: (car) => pickups.flatMap(({ rule }, i) => (rule.take(car) ? [i] : [])),
     dress(powers) {
       for (const [id, m] of bubbles) m.visible = powers.active(id);
       if (ghost === powers.active('ghost')) return;
