@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Castillo de Montjuïc en 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;font:15px/1.45 system-ui,sans-serif;color:#2b241c;background:#cfdde6}
+#view{position:fixed;inset:0}
+#view canvas{display:block}
+.tags{position:absolute!important;inset:0;pointer-events:none}
+.tags[hidden]{display:none}
+.panel{position:fixed;background:#fbf7f0f2;border-radius:10px;box-shadow:0 4px 24px #2b241c33}
+#menu{left:16px;top:16px;width:272px;max-height:calc(100dvh - 32px);overflow:auto;padding:16px}
+h1{font-size:20px;line-height:1.2;margin:0 0 2px}
+#menu>p{margin:0 0 12px;color:#6a5c4b}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #a3401f;outline-offset:2px}
+#list button{display:flex;gap:10px;width:100%;text-align:left;padding:5px 6px;border-radius:6px}
+#list button:hover{background:#eadfce}
+#list button.on{background:#a3401f;color:#fff}
+#list b{width:20px;text-align:right;font-variant-numeric:tabular-nums}
+.pin{pointer-events:auto;width:26px;height:26px;border-radius:50%;background:#fbf7f0;font-size:13px;font-weight:600;box-shadow:0 1px 6px #0006;padding:0}
+.pin.on{background:#a3401f;color:#fff}
+label{display:flex;align-items:center;gap:8px;margin-top:8px}
+input{accent-color:#a3401f}
+#hour{flex:1;min-width:0}
+.row{display:flex;gap:6px;margin-top:12px}
+.row button{flex:1;padding:7px 4px;border-radius:6px;background:#eadfce}
+.row button:hover{background:#dccdb6}
+details{margin-top:12px;font-size:13px;color:#574a3b}
+details p{margin:6px 0}
+#info{right:16px;bottom:16px;width:320px;padding:14px 16px}
+#info h2{font-size:17px;margin:0 0 4px}
+#info p{margin:0}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#cfdde6;font-size:18px;z-index:9}
+@media(max-width:700px){
+#menu{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:36dvh;padding:12px}
+#info{left:8px;right:8px;top:8px;bottom:auto;width:auto}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="menu" class="panel">
+  <h1>Castillo de Montjuïc</h1>
+  <p>Barcelona, siglo XVIII</p>
+  <div id="list"></div>
+  <label>Hora <input id="hour" type="range" min="8" max="18" step="0.5" value="10.5"> <span id="hourText"></span></label>
+  <label><input id="spin" type="checkbox"> Girar solo</label>
+  <label><input id="pins" type="checkbox" checked> Mostrar números</label>
+  <div class="row"><button id="home">General</button><button id="top">Planta</button><button id="save">Imagen</button></div>
+  <details>
+    <summary>Fuentes y precisión</summary>
+    <p><b>Medido:</b> planta de las murallas, © colaboradores de OpenStreetMap (ODbL). Relieve MDT05 y posición de los árboles (a partir de la foto aérea PNOA), CC BY 4.0 scne.es / IGN.</p>
+    <p><b>Contrastado con el plano del Ayuntamiento de Barcelona:</b> numeración, cortina de unos 70 m, muralla de Marina de 155 m y baluartes de 14 m sobre el foso.</p>
+    <p><b>Estimado:</b> altura de la atalaya, ventanas, arcos, portada, garitas, parapetos y artillería.</p>
+    <p><b>Ilustrado:</b> colores y texturas son dibujos propios, no fotos.</p>
+  </details>
+</div>
+<div id="info" class="panel" hidden><h2 id="infoTitle"></h2><p id="infoText"></p></div>
+<div id="loading">Cargando el modelo…</div>
+<!--APP-->
+</body>
+</html>
