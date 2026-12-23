@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { AXLES, CUTS, FACE, GLASS, WHEEL_R, body, cabin, faces, fascia, find, greenhouse, onBody, onCabin, onFascia, shell, stripe, trace } from './body.js';
-import { Parts, smooth } from './surface.js';
+import { Parts, coarsen, smooth } from './surface.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
@@ -258,14 +258,16 @@ export function copyCar({ blank, wheels }, color) {
   };
 }
 
-export function buildCar(renderer) {
+// light: less detail, for phones.
+export function buildCar(renderer, light = false) {
   const mats = materials(renderer), root = new THREE.Group(), chassis = new THREE.Group();
   root.add(chassis);
   const p = new Parts();
   shell(p); faces(p); greenhouse(p); details(p); machinery(p); helmet(p); pods(p); lid(p);
   cannon(p, place(0.72, 0.9, 1.2, true, -0.02), 0.075, 0.98); // on the fenders
   cannon(p, place(0.55, 0.32, 2.0, true), 0.045, 0.62); // in the bumper
-  chassis.add(p.group(mats));
+  const group = (parts) => { const g = parts.group(mats); if (light) coarsen(g, 0.025); return g; };
+  chassis.add(group(p));
 
   const t = new Parts(); // roof cannon, turns towards the aim
   cannon(t, place(0, 0.12, -0.1), 0.125, 1.0); cannon(t, place(0.13, 0.25, 0.0), 0.04, 0.6);
@@ -273,9 +275,9 @@ export function buildCar(renderer) {
   t.add('paint', at(box(0.2, 0.09, 0.34, 0.03), 0, 0.27, 0.02, 0.1)); t.add('amber', at(box(0.09, 0.05, 0.2, 0.015), -0.13, 0.22, 0.05));
   t.both('iron', at(box(0.05, 0.16, 0.36, 0.015), 0.135, 0.08, -0.05)); t.both('steel', at(cyl(0.028, 0.028, 0.4, 24), 0.17, 0.05, -0.12));
   for (let i = 0; i < 6; i++) t.add(i % 2 ? 'steel' : 'iron', at(cyl(0.1 - i * 0.008, 0.1 - i * 0.008, 0.05, 40), 0, 0.12, -0.14 - i * 0.055));
-  const turret = new THREE.Group(); turret.position.set(0, 1.43, -0.42); turret.rotation.order = 'YXZ'; turret.add(t.group(mats)); chassis.add(turret);
+  const turret = new THREE.Group(); turret.position.set(0, 1.43, -0.42); turret.rotation.order = 'YXZ'; turret.add(group(t)); chassis.add(turret);
 
-  const source = wheel().group(mats), wheels = [];
+  const source = group(wheel()), wheels = [];
   for (const z of AXLES) for (const s of [1, -1]) {
     const hub = new THREE.Group(), roll = new THREE.Group(), g = source.clone();
     if (s < 0) g.rotation.y = Math.PI;

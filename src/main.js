@@ -14,8 +14,11 @@ import { connect } from './net/client.js';
 const $ = (id) => document.getElementById(id);
 const rand = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(1751);
 
+const touch = matchMedia('(pointer: coarse)').matches; // a phone: finger controls and lighter graphics
+document.body.classList.toggle('touch', touch);
+
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false; // only the hour slider moves the sun
 $('view').append(renderer.domElement);
@@ -43,7 +46,7 @@ function sky(top, bottom) {
 const hemi = new THREE.HemisphereLight('#e4ecff', '#c9a98a', 1.3);
 const sun = new THREE.DirectionalLight('#fff', 3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.mapSize.setScalar(touch ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 300, bottom: -300, near: 10, far: 1600 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
 sun.target.position.set(-90, 180, 50);
@@ -153,12 +156,21 @@ function start() {
     // Let the button repaint before the car is built, which blocks the page the first time.
     setTimeout(() => {
       try {
-        drive ??= createDrive({ scene, camera, sun, renderer, controls, toon, forest, field: buildField(bounds, builder, land), onExit: () => { tags.domElement.hidden = !$('pins').checked; } });
+        drive ??= createDrive({ scene, camera, sun, renderer, controls, toon, forest, touch, field: buildField(bounds, builder, land), onExit: () => { tags.domElement.hidden = !$('pins').checked; } });
         window.montjuic.drive = drive; go();
       } finally { $('drive').disabled = $('enter').disabled = false; $('drive').textContent = 'Conducir'; }
     }, 30);
   };
-  const enter = (...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); drive.enter(...match); };
+  // Full screen, without the bars of the browser. An iPhone only allows it from the home screen.
+  const canFill = document.fullscreenEnabled;
+  const fill = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); // refused: the game goes on with the bars
+  $('full').onclick = $('fullKey').onclick = (e) => {
+    e.currentTarget.blur(); // or the space bar would press it again while driving
+    if (!canFill) $('fullText').hidden = !$('fullText').hidden; else if (document.fullscreenElement) document.exitFullscreen(); else fill();
+  };
+  $('full').hidden = !canFill && !(touch && !navigator.standalone); $('fullKey').hidden = !canFill;
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; $('full').textContent = on ? 'Salir de pantalla completa' : 'Pantalla completa'; $('fullKey').classList.toggle('on', on); });
+  const enter = (...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); if (touch && canFill && !document.fullscreenElement) fill(); drive.enter(...match); };
   $('drive').onclick = () => prepare(() => enter());
   // The file opened with a double click has no server to play on.
   $('multi').hidden = !location.protocol.startsWith('http');
