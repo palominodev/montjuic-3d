@@ -69,10 +69,15 @@ details p{margin:6px 0}
 .slot i{position:absolute;left:0;bottom:0;height:4px;background:var(--c)}
 .slot.none{background:#14181f8c}.slot.none svg,.slot.none span{opacity:.5}
 .slot.on{box-shadow:inset 0 0 0 2px var(--c)}
+#marks{position:absolute;inset:0;overflow:hidden}
+.mark{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:13px;font-weight:600;text-shadow:0 0 3px #000,0 0 3px #000}
+.mark[hidden]{display:none}
+.mark i{display:block;width:20px;height:20px;margin:0 auto 2px;border:3px solid var(--c);transform:rotate(45deg);filter:drop-shadow(0 0 1px #000)}
+.mark.edge i{border:0;background:var(--c);clip-path:polygon(100% 50%,0 0,25% 50%,0 100%)}
 #allDown{left:50%;top:22%;transform:translateX(-50%);font-size:20px}
 #allDown[hidden]{display:none}
-@media(max-width:1300px){#powers{left:320px;transform:none}#keys{white-space:normal;width:44%}}
-@media(max-width:1090px){#powers{left:50%;bottom:130px;transform:translateX(-50%)}}
+@media(max-width:1370px){#powers{left:320px;transform:none}#keys{white-space:normal;width:44%}}
+@media(max-width:1162px){#powers{left:50%;bottom:130px;transform:translateX(-50%)}}
 @media(max-width:700px){
 #menu{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:36dvh;padding:12px}
 #info{left:8px;right:8px;top:8px;bottom:auto;width:auto}}
@@ -99,13 +104,14 @@ details p{margin:6px 0}
 </div>
 <div id="info" class="panel" hidden><h2 id="infoTitle"></h2><p id="infoText"></p></div>
 <div id="hud">
+  <div id="marks"></div>
   <div id="points" class="box"><p>Puntos <b id="score">0</b></p><p>Blancos <b id="down"></b></p></div>
   <button id="leave">Salir (Esc)</button>
   <div id="arms" class="box">
     <div id="gunBox"><p>Balas <span id="gunText"></span></p><div class="bar"><i id="gunBar"></i></div></div>
     <div id="rocketBox"><p>Misiles <span id="rocketText"></span></p><div class="bar"><i id="rocketBar"></i></div></div>
   </div>
-  <div id="keys" class="box">WASD o flechas: manejar · Q: salto turbo · Clic o espacio: balas · Clic derecho o E: misiles · R: recargar · 1 a 9: poderes · F: mina</div>
+  <div id="keys" class="box">WASD o flechas: manejar · Q: salto turbo · Clic o espacio: balas · Clic derecho o E: misiles · R: recargar · 1 a 9 y 0: poderes · F: mina</div>
   <div id="powers"></div>
   <div id="dash" class="box"><b id="speed">0</b> km/h</div>
   <div id="allDown" class="box" hidden>¡Todos los blancos destruidos! Vuelven a aparecer.</div>

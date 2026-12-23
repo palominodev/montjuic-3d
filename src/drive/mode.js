@@ -5,6 +5,7 @@ import { WHEEL_R } from '../car/body.js';
 import { createBonus } from './bonus.js';
 import { createEffects } from './effects.js';
 import { createForest } from './forest.js';
+import { createLocator } from './locator.js';
 import { WHEELBASE, createCar, step } from './physics.js';
 import { POWERS, Powers, mineTriggered } from './powerups.js';
 import { TARGET, createTargets } from './targets.js';
@@ -20,6 +21,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   const caster = new THREE.Group(), toSun = new THREE.Vector3(); for (const { c } of model.shadows) caster.add(c);
   scene.add(model.root, caster); model.root.rotation.order = 'YXZ';
   const bonus = createBonus({ scene, toon, field, model, caster });
+  const locator = createLocator($('marks'), camera);
   const held = new Set(), pointer = new THREE.Vector2(0, 0.1), ray = new THREE.Raycaster();
   let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame, powers, mines;
 
@@ -209,10 +211,10 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   }
 
   addEventListener('keydown', (e) => {
-    const k = KEYS[e.code], slot = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+    const k = KEYS[e.code], slot = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
     if (!active || !(k || slot) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
-    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[slot - 1].id) : dropMine(); return; }
+    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[(+slot + 9) % 10].id) : dropMine(); return; }
     if (k === 'exit') exit(); else if (k === 'reload') { gun.reload(); rockets.reload(); } else held.add(k);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
@@ -258,6 +260,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
         dust = 0; const b = WHEELBASE / 2 + 0.3, x = car.x - Math.cos(car.yaw) * b, y = car.y - Math.sin(car.yaw) * b;
         for (const s of [-0.8, 0.8]) fx.smoke(new THREE.Vector3(x - Math.sin(car.yaw) * s, car.h + 0.15, -(y + Math.cos(car.yaw) * s)), { size: 0.16, life: 0.6, color: '#e2cfad', v: [0, 0.6, 0] });
       }
+      locator.update(powers.active('locator') ? targets.list.filter((t) => t.hp > 0).map((t) => ({ p: t.center, color: '#a8ff4d' })) : [], model.root.position);
       targets.update(dt, camera.position); fx.update(dt); message -= dt; hud();
       if ((frame = !frame)) renderer.shadowMap.needsUpdate = true; // every other frame is enough
     },

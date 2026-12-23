@@ -16,13 +16,17 @@ test('a pickup is out of reach from far above', () => {
   assert.equal(new Pickup('shield', 10, 5, 2).take({ x: 10, y: 5, h: 12 }), false);
 });
 
+test('the locator is the tenth power', () => {
+  assert.equal(POWERS.length, 10); assert.equal(POWERS[9].id, 'locator');
+});
 for (const { id } of POWERS) {
-  test(`${id}: needs stock, is spent on use and lasts 30 s`, () => {
+  const time = id === 'locator' ? 60 : 30;
+  test(`${id}: needs stock, is spent on use and lasts ${time} s`, () => {
     const s = new Powers();
     assert.equal(s.use(id), false); assert.equal(s.active(id), false);
     s.add(id); s.add(id);
     assert.equal(s.use(id), true); assert.equal(s.stock[id], 1);
-    s.update(29.9); assert.equal(s.active(id), true);
+    s.update(time - 0.1); assert.equal(s.active(id), true);
     s.update(0.2); assert.equal(s.active(id), false);
   });
 }

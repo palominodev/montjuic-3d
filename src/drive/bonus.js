@@ -1,10 +1,10 @@
-// What power-ups look like: floating pickups, glow around the car, see-through car, mines and the nine slot bar.
+// What power-ups look like: floating pickups, glow around the car, see-through car, mines and the ten slot bar.
 import * as THREE from 'three';
-import { DURATION, POWERS, Pickup } from './powerups.js';
+import { POWERS, Pickup, lasts } from './powerups.js';
 
-// Two of each power, in key order; the first nine are around the start.
-const SPOTS = [[91, 49], [85, 57], [103, 49], [109, 41], [103, 33], [97, 57], [113, 51], [81, 69], [119, 41],
-  [62, 74], [94, -14], [5, 2], [-22, 52], [-52, -60], [-128, 0], [-207, -90], [-210, 112], [-87, 58]];
+// Two of each power, in key order; the first ten are around the start.
+const SPOTS = [[91, 49], [85, 57], [103, 49], [109, 41], [103, 33], [97, 57], [113, 51], [81, 69], [119, 41], [91, 33],
+  [62, 74], [94, -14], [5, 2], [-22, 52], [-52, -60], [-128, 0], [-207, -90], [-210, 112], [-87, 58], [150, 120]];
 
 function badge({ icon, color }) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -47,7 +47,7 @@ export function createBonus({ scene, toon, field, model, caster }) {
 
   const slots = POWERS.map((p, i) => {
     const el = document.createElement('div'); el.className = 'slot'; el.title = p.name; el.style.setProperty('--c', p.color);
-    el.innerHTML = `<kbd>${i + 1}</kbd><svg viewBox="0 0 24 24"><path d="${p.icon}"/></svg><b></b><span>${p.name}</span><i></i>`;
+    el.innerHTML = `<kbd>${(i + 1) % 10}</kbd><svg viewBox="0 0 24 24"><path d="${p.icon}"/></svg><b></b><span>${p.name}</span><i></i>`;
     document.getElementById('powers').append(el);
     return { id: p.id, el, count: el.querySelector('b'), text: el.querySelector('span'), bar: el.querySelector('i'), name: p.name };
   });
@@ -70,7 +70,7 @@ export function createBonus({ scene, toon, field, model, caster }) {
       for (const s of slots) {
         const left = powers.left[s.id], n = powers.stock[s.id];
         s.el.classList.toggle('on', left > 0); s.el.classList.toggle('none', !n && !left);
-        s.count.textContent = n || ''; s.bar.style.width = `${(left / DURATION) * 100}%`;
+        s.count.textContent = n || ''; s.bar.style.width = `${(left / lasts(s.id)) * 100}%`;
         s.text.textContent = !left ? s.name : s.id === 'mines' ? `F: ${powers.mines} · ${Math.ceil(left)} s` : `${Math.ceil(left)} s`;
       }
     },
