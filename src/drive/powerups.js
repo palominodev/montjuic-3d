@@ -17,6 +17,9 @@ export const POWERS = [
   { id: 'locator', name: 'Localizador', color: '#a8ff4d', time: 60, icon: 'M12 22C7 16 5 13 5 9a7 7 0 0 1 14 0c0 4-2 7-7 13zM12 6.5a2.5 2.5 0 1 0 .01 0z' },
 ];
 export const lasts = (id) => POWERS.find((p) => p.id === id).time ?? DURATION;
+// Two of each power, in key order; the first ten are around the start.
+export const SPOTS = [[91, 49], [85, 57], [103, 49], [109, 41], [103, 33], [97, 57], [113, 51], [81, 69], [119, 41], [91, 33],
+  [62, 74], [94, -14], [5, 2], [-22, 52], [-52, -60], [-128, 0], [-207, -90], [-210, 112], [-87, 58], [150, 120]];
 const zeros = () => Object.fromEntries(POWERS.map(({ id }) => [id, 0]));
 
 export class Powers {

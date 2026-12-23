@@ -1,10 +1,6 @@
 // What power-ups look like: floating pickups, glow around the car, see-through car, mines and the ten slot bar.
 import * as THREE from 'three';
-import { POWERS, Pickup, lasts } from './powerups.js';
-
-// Two of each power, in key order; the first ten are around the start.
-const SPOTS = [[91, 49], [85, 57], [103, 49], [109, 41], [103, 33], [97, 57], [113, 51], [81, 69], [119, 41], [91, 33],
-  [62, 74], [94, -14], [5, 2], [-22, 52], [-52, -60], [-128, 0], [-207, -90], [-210, 112], [-87, 58], [150, 120]];
+import { POWERS, Pickup, SPOTS, lasts } from './powerups.js';
 
 function badge({ icon, color }) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
