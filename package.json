@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "data": "python3 tools/fetch_data.py",
-    "build": "node tools/build.mjs"
+    "build": "node tools/build.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
