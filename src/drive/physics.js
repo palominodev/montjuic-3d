@@ -46,6 +46,7 @@ export function step(c, input, dt, field) {
     else if (t < 0) along += (along > 0 ? 32 : 11 * Math.max(0, 1 - (along / 12) ** 2)) * t * dt;
     else along *= Math.exp(-0.7 * dt);
     if (Math.abs(c.pitch) > 0.06) along -= GRAVITY * Math.sin(c.pitch) * 0.4 * dt;
+    if (!t && Math.abs(along) < 0.7 && Math.abs(c.pitch) < 0.7) along = 0; // parking brake
     side *= Math.exp(-7 * dt);
     if (Math.abs(c.roll) > 0.6) side -= GRAVITY * Math.sin(c.roll) * dt;
   } else {

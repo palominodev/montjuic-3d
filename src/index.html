@@ -36,6 +36,31 @@ details p{margin:6px 0}
 #info h2{font-size:17px;margin:0 0 4px}
 #info p{margin:0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#cfdde6;font-size:18px;z-index:9}
+#drive{width:100%;padding:10px;margin:0 0 10px;border-radius:8px;background:#a3401f;color:#fff;font-weight:600}
+#drive:hover{background:#8b3418}
+#hud,#cross{display:none}
+.driving #menu,.driving #info{display:none}
+.driving #hud{display:block}
+.driving #view{cursor:none}
+.driving #cross{display:block;position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0007,inset 0 0 0 1px #0007;pointer-events:none}
+#cross::after{content:"";position:absolute;inset:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0007}
+.driving #cross.on{border-color:#ff4a2b}#cross.on::after{background:#ff4a2b}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;font-variant-numeric:tabular-nums}
+#hud .box{position:absolute;background:#14181fd9;border-radius:10px;padding:10px 14px}
+#arms{left:16px;bottom:16px;width:290px;display:grid;gap:10px}
+#arms div>p{display:flex;justify-content:space-between;margin:0 0 4px}
+.bar{height:9px;border-radius:5px;background:#ffffff2e;overflow:hidden}
+.bar i{display:block;height:100%;background:#ffb21a}
+#rocketBox i{background:#ff5a3c}.busy .bar i{background:#6cc8ff}.busy p span{color:#9adaff}
+#dash{right:16px;bottom:16px;text-align:right}
+#dash b{font-size:38px;line-height:1}
+#points{left:16px;top:16px}#points p{margin:0}
+#leave{position:absolute;right:16px;top:16px;pointer-events:auto;background:#14181fd9;border-radius:8px;padding:8px 14px}
+#leave:hover{background:#2a313d}
+#keys{left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+#allDown{left:50%;top:22%;transform:translateX(-50%);font-size:20px}
+#allDown[hidden]{display:none}
+@media(max-width:1100px){#keys{bottom:auto;top:16px;white-space:normal;width:44%}}
 @media(max-width:700px){
 #menu{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:36dvh;padding:12px}
 #info{left:8px;right:8px;top:8px;bottom:auto;width:auto}}
@@ -46,6 +71,7 @@ details p{margin:6px 0}
 <div id="menu" class="panel">
   <h1>Castillo de Montjuïc</h1>
   <p>Barcelona, siglo XVIII</p>
+  <button id="drive">Conducir</button>
   <div id="list"></div>
   <label>Hora <input id="hour" type="range" min="8" max="18" step="0.5" value="10.5"> <span id="hourText"></span></label>
   <label><input id="spin" type="checkbox"> Girar solo</label>
@@ -60,6 +86,18 @@ details p{margin:6px 0}
   </details>
 </div>
 <div id="info" class="panel" hidden><h2 id="infoTitle"></h2><p id="infoText"></p></div>
+<div id="hud">
+  <div id="points" class="box"><p>Puntos <b id="score">0</b></p><p>Blancos <b id="down"></b></p></div>
+  <button id="leave">Salir (Esc)</button>
+  <div id="arms" class="box">
+    <div id="gunBox"><p>Balas <span id="gunText"></span></p><div class="bar"><i id="gunBar"></i></div></div>
+    <div id="rocketBox"><p>Misiles <span id="rocketText"></span></p><div class="bar"><i id="rocketBar"></i></div></div>
+  </div>
+  <div id="keys" class="box">WASD o flechas: manejar · Q: salto turbo · Clic o espacio: balas · Clic derecho o E: misiles · R: recargar</div>
+  <div id="dash" class="box"><b id="speed">0</b> km/h</div>
+  <div id="allDown" class="box" hidden>¡Todos los blancos destruidos! Vuelven a aparecer.</div>
+</div>
+<div id="cross"></div>
 <div id="loading">Cargando el modelo…</div>
 <!--APP-->
 </body>

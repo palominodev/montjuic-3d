@@ -7,6 +7,8 @@ import { bounds, buildCastle, ground, inCastle } from './castle.js';
 import labels from './labels.js';
 import { brickTexture, groundTexture, slabTexture, tileTexture } from './paint.js';
 import { toWorld } from './geometry.js';
+import { buildField } from './drive/field.js';
+import { createDrive } from './drive/mode.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(1751);
@@ -70,14 +72,16 @@ function trees() {
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 1, 5).translate(0, 0.5, 0), toon('#8a5a3c'), spots.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const greens = ['#4f9d69', '#3f8a5f', '#6bb06a', '#2f7a5b'].map((c) => new THREE.Color(c));
-  spots.forEach(([x, y], i) => {
+  const list = spots.map(([x, y], i) => {
     const size = 2.4 + rand() * 1.6, tall = 2.6 + rand() * 2.6, z = ground(x, y);
     q.setFromAxisAngle(up, rand() * 6.28);
     tops.setMatrixAt(i, m.compose(toWorld(x, y, z + tall + size * 0.4), q, new THREE.Vector3(size, size, size)));
     trunks.setMatrixAt(i, m.compose(toWorld(x, y, z - 0.3), q, new THREE.Vector3(1, tall + 0.6, 1)));
     tops.setColorAt(i, greens[Math.floor(rand() * greens.length)]);
+    return { x, y, h: z, size, tall, q: q.clone() };
   });
   for (const t of [tops, trunks]) { t.castShadow = t.receiveShadow = true; scene.add(t); }
+  return { list, tops, trunks };
 }
 
 let flight = null;
@@ -117,7 +121,7 @@ function start() {
   scene.add(terrain, ...parts);
   const ink = new THREE.LineBasicMaterial({ color: '#6b4636', transparent: true, opacity: 0.55 });
   for (const m of parts) if (['stone', 'trim', 'plaster', 'tile', 'wood'].includes(m.name)) scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 35), ink));
-  trees();
+  const forest = trees();
 
   for (const l of labels) {
     const pin = document.createElement('button');
@@ -140,6 +144,19 @@ function start() {
     const a = document.createElement('a');
     a.download = 'castillo-montjuic.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
   };
+  let drive = null;
+  $('drive').onclick = () => {
+    if (drive?.active) return;
+    $('drive').disabled = true; $('drive').textContent = 'Preparando el carro…';
+    // Let the button repaint before the car is built, which blocks the page the first time.
+    setTimeout(() => {
+      try {
+        drive ??= createDrive({ scene, camera, sun, renderer, controls, toon, forest, field: buildField(bounds, builder, land), onExit: () => { tags.domElement.hidden = !$('pins').checked; } });
+        select(null); flight = null; tags.domElement.hidden = true; $('drive').blur();
+        drive.enter(); window.montjuic.drive = drive;
+      } finally { $('drive').disabled = false; $('drive').textContent = 'Conducir'; }
+    }, 30);
+  };
   controls.addEventListener('start', () => { flight = null; });
 
   setHour(+$('hour').value);
@@ -148,6 +165,7 @@ function start() {
   const clock = new THREE.Timer();
   renderer.setAnimationLoop(() => {
     clock.update();
+    if (drive?.active) { drive.update(clock.getDelta()); renderer.render(scene, camera); return; }
     if (flight) {
       flight.t = Math.min(1, flight.t + clock.getDelta() / 1.6);
       const k = flight.t * flight.t * (3 - 2 * flight.t);

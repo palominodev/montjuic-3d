@@ -10,9 +10,11 @@ Drivable armed car for the Montjuic 3D map. Approved by the user on 2026-12-23.
 - Out of scope: sound, touch controls, attacking enemies, destructible castle, brand logos. The existing castle view is unchanged after leaving drive mode.
 
 ## Tasks
-- [ ] T1 Driving and weapon rules with tests (S2-S4)
-- [ ] T2 Car model (S1)
-- [ ] T3 Drive mode, targets and HUD (S1-S5)
+- [x] T1 Driving and weapon rules with tests (S2-S4)
+- [x] T2 Car model (S1)
+- [x] T3 Drive mode, targets and HUD (S1-S5)
 
 ## Log
 - L1 "crea un carro con este diseño en 3D, alta definición de poligonos. Este carro debe poder conducirse por todo el mapa. disparar bala y misiles. Ambas cosas con tiempo de recarga"
+- L2 User answers: turbo jump (no ramps); destructible targets; create history and register the project; criteria approved.
+- L3 Trees fall when hit, so the wooded hillside can be driven; they stand again on leaving drive mode.

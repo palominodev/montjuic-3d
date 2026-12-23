@@ -32,6 +32,12 @@ test('follows a slope', () => {
   assert.ok(Math.abs(c.h - c.x * 0.3) < 0.4 && Math.abs(c.pitch - Math.atan(0.3)) < 0.05);
 });
 
+test('stays parked on a slope', () => {
+  const hill = { height: (x) => x * 0.4 };
+  const c = run(createCar(50, 0, 0, hill), none, hill, 5);
+  assert.ok(Math.abs(c.x - 50) < 0.1, `x ${c.x}`);
+});
+
 test('every zone of the real map can be reached by driving and jumping', async () => {
   const out = await build({
     stdin: { contents: "export { buildCastle, bounds } from './src/castle.js'; export { buildField } from './src/drive/field.js';", resolveDir: '.' },
