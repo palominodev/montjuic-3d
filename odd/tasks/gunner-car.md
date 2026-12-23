@@ -10,9 +10,11 @@ A third car to choose, modelled on the user's reference image. Same rules as the
 
 ## Tasks
 - [x] T1 Share the hull and weapon tools of the armored car, whose geometry stays identical
-- [ ] T2 Gunner model, with tests for tint and muzzles (S2-S4)
-- [ ] T3 Car choice in the menu and the match (S1, S4)
+- [x] T2 Gunner model, with tests for tint and muzzles (S2-S4)
+- [x] T3 Car choice in the menu and the match (S1, S4)
 
 ## Log
 - L1 "crea este otro diseño de carro." (with a reference image)
 - L2 User answers: the whole bodywork takes the player's colour; "Sí, procedé" to criteria C1-C4 (S1-S4).
+- L3 Checked on screen: menu, solo drive (60 fps), shots, invisibility, a two player match and a phone-sized touch window (140,820 triangles). The armored car's geometry is identical to the one before this work.
+- L4 The hull and tools were one commit of moved code (over 400 lines); the model and the menu are the second.

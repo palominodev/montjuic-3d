@@ -219,9 +219,9 @@ export function assembleGunner(mats, light) {
 export function buildGunner(renderer, light) {
   const mats = materials(renderer), { envMap } = mats.steel, map = worn();
   const metal = (color, metalness, roughness, more) => new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap, envMapIntensity: 0.7, ...more });
-  Object.assign(mats.paint, { metalness: 0.45, roughness: 0.32 }); mats.paint.color.set('#8f0a12');
+  Object.assign(mats.paint, { metalness: 0.6, roughness: 0.34, envMapIntensity: 0.45 }); mats.paint.color.set('#a80008');
   return assembleGunner({
-    ...mats, stripe: metal('#101113', 0.3, 0.4), plate: metal('#45484c', 0.65, 0.48, { map }), iron: metal('#2c2e31', 0.7, 0.42), steel: metal('#5f646a', 0.9, 0.34), shell: metal('#5d6058', 0.5, 0.5, { map }),
+    ...mats, stripe: metal('#0c0d0f', 0.2, 0.62), plate: metal('#45484c', 0.65, 0.48, { map }), iron: metal('#2c2e31', 0.7, 0.42), steel: metal('#5f646a', 0.9, 0.34), shell: metal('#5d6058', 0.5, 0.5, { map }),
     brass: metal('#b98a3c', 0.9, 0.35), rim: metal('#141517', 0.7, 0.35), amber: metal('#c4141a', 0.3, 0.4), // amber: the brake calipers
   }, light);
 }
