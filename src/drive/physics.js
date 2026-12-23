@@ -31,7 +31,7 @@ function overlap(c, field, x, y, yaw) {
   return sum;
 }
 
-// input: throttle -1..1, steer -1 (right)..1 (left), jump
+// input: throttle -1..1, steer -1 (right)..1 (left), jump, boost (top speed and acceleration factor)
 export function step(c, input, dt, field) {
   c.jumpWait = Math.max(0, c.jumpWait - dt);
   c.impact = 0;
@@ -40,9 +40,9 @@ export function step(c, input, dt, field) {
 
   let fx = Math.cos(c.yaw), fy = Math.sin(c.yaw);
   let along = c.vx * fx + c.vy * fy, side = -c.vx * fy + c.vy * fx;
-  const t = input.throttle;
+  const t = input.throttle, boost = input.boost ?? 1, max = MAX_SPEED * boost;
   if (c.grounded) {
-    if (t > 0) along += (along < 0 ? 32 : 16 * (1 - (along / MAX_SPEED) ** 2)) * t * dt;
+    if (t > 0) along += (along < 0 ? 32 : 16 * boost * (1 - (along / max) ** 2)) * t * dt;
     else if (t < 0) along += (along > 0 ? 32 : 11 * Math.max(0, 1 - (along / 12) ** 2)) * t * dt;
     else along *= Math.exp(-0.7 * dt);
     if (Math.abs(c.pitch) > 0.06) along -= GRAVITY * Math.sin(c.pitch) * 0.4 * dt;
@@ -50,7 +50,7 @@ export function step(c, input, dt, field) {
     side *= Math.exp(-7 * dt);
     if (Math.abs(c.roll) > 0.6) side -= GRAVITY * Math.sin(c.roll) * dt;
   } else {
-    along = clamp(along + 14 * t * dt, -12, MAX_SPEED);
+    along = clamp(along + 14 * t * dt, -12, max);
     side *= Math.exp(-2.5 * dt);
   }
   const rate = c.grounded ? Math.sign(along) * Math.min(Math.abs(along) / 5.5, 1.9, 24 / Math.max(1, Math.abs(along))) : 1.1;
