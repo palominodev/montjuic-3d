@@ -42,7 +42,7 @@ test('the fifth player is told the match is full', async (t) => {
   const { url, players } = await game(t, ['a', 'b', 'c', 'd']);
   const five = await player(`ws://${url}`); five.send({ t: 'join', name: 'e' });
   await five.until((m) => m.t === 'full');
-  assert.equal((await players[0].until((m) => m.t === 'snap')).players.length, 4);
+  await players[0].until((m) => m.t === 'snap' && m.players.length === 4);
 });
 test('position, shots, missiles and mines reach the others, not their author', async (t) => {
   const { players: [a, b] } = await game(t, ['Ana', 'Beto']);
@@ -68,6 +68,19 @@ test('a taken pickup is gone for everybody and only its taker gets the power', a
   assert.deepEqual((await b.until((m) => m.t === 'snap' && m.gone.length)).gone, [3]);
   assert.equal(b.got.some((m) => m.t === 'took'), false);
 });
+test('whoever joins late gets the mines still in place', async (t) => {
+  const { url, players: [a, b] } = await game(t, ['a', 'b']);
+  for (const n of [1, 2]) a.send({ t: 'mine', n, p: [n, 0, 0] });
+  b.send({ t: 'mine', n: 1, p: [9, 0, 0] }); await a.until((m) => m.t === 'mine');
+  a.send({ t: 'boom', n: 1, p: [1, 0, 0] }); await b.until((m) => m.t === 'boom'); b.ws.close(); await a.until((m) => m.t === 'left');
+  const c = await player(`ws://${url}`), seen = []; c.ws.on('message', (raw) => seen.push(JSON.parse(raw)));
+  c.send({ t: 'join', name: 'c' }); await c.until((m) => m.t === 'snap' && m.players.length === 2);
+  assert.deepEqual(seen.filter((m) => m.t === 'mine'), [{ t: 'mine', n: 2, p: [2, 0, 0], by: a.id }]);
+});
+test('a busy port is reported instead of stopping the process', async (t) => {
+  const { s } = await game(t, []);
+  await assert.rejects(startServer({ port: s.port, host: '127.0.0.1' }), { code: 'EADDRINUSE' });
+});
 test('a position sent before coming back does not count after it', async (t) => {
   const { s, players: [a] } = await game(t, ['a']);
   s.match.spawn(s.match.players.get(a.id));
@@ -80,7 +93,7 @@ test('broken messages change nothing and do not stop the match', async (t) => {
   assert.equal(s.match.players.get(b.id).name.length <= 16, true);
   const before = { ...s.match.players.get(a.id).pos };
   a.ws.send('not json'); a.ws.send('null');
-  for (const m of [{ t: 'state', life: a.life, s: [1, 2] }, { t: 'state', life: a.life, s: Array(11).fill('x') }, { t: 'shot', p: 'x' }, { t: 'boom' }, { t: 'use', id: 'constructor' }, { t: 'take', i: 'length' }, { t: 'join', name: 'again' }, { t: 'nope' }]) a.send(m);
+  for (const m of [{ t: 'state', life: a.life, s: [1, 2] }, { t: 'state', life: a.life, s: Array(11).fill('x') }, { t: 'shot', p: 'x' }, { t: 'boom' }, { t: 'use', id: 'constructor' }, { t: 'take', i: 'length' }, { t: 'missile', p: [0, 0, 0], d: [1, 0, 0], to: [1, 0, 0], target: { valueOf: 1, toString: 1 } }, { t: 'boom', p: [900, 0, 900], n: { valueOf: 1, toString: 1 } }, { t: 'join', name: 'again' }, { t: 'nope' }]) a.send(m);
   a.send({ t: 'shot', p: [0, 0, 0], d: [1, 0, 0] });
   await b.until((m) => m.t === 'shot');
   assert.deepEqual(s.match.players.get(a.id).pos, before); assert.equal(s.match.players.size, 2);

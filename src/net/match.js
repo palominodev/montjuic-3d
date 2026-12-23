@@ -31,12 +31,14 @@ export class Match {
     if (!p || p.life !== life || p.hp <= 0) return; // sent before coming back
     p.state = state; p.pos = { x: state[0], y: state[1], h: state[2] };
   }
-  leave(id) { this.players.delete(id); }
+  leave(id) { this.players.delete(id); if (!this.players.size) this.restart(); }
 
   spawn(p) {
     const rivals = [...this.players.values()].filter((o) => o !== p && o.hp > 0);
     const room = ([x, y]) => Math.min(...rivals.map((o) => Math.hypot(o.pos.x - x, o.pos.y - y)));
-    const spot = RULES.spawns.reduce((a, b) => (room(b) > room(a) ? b : a));
+    // Not where it was: a destroyed car comes back somewhere else.
+    const near = ([x, y]) => (p.pos ? Math.hypot(p.pos.x - x, p.pos.y - y) : Infinity), here = Math.min(...RULES.spawns.map(near));
+    const spot = RULES.spawns.filter((s) => !p.pos || near(s) > here).reduce((a, b) => (room(b) > room(a) ? b : a));
     Object.assign(p, { hp: RULES.hp, wait: 0, safe: RULES.protection, life: p.life + 1, state: null, pos: { x: spot[0], y: spot[1], h: 0 } });
     this.events.push({ type: 'spawn', id: p.id, life: p.life, spot });
   }
@@ -75,7 +77,7 @@ export class Match {
 
   finish() {
     const best = Math.max(...[...this.players.values()].map((p) => p.score));
-    this.winners = [...this.players.values()].filter((p) => p.score === best).map((p) => p.id);
+    this.winners = [...this.players.values()].filter((p) => p.score === best).map(({ id, name }) => ({ id, name }));
     this.phase = 'result'; this.left = RULES.result;
   }
   restart() {

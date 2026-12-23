@@ -296,7 +296,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
         dust = 0; const b = WHEELBASE / 2 + 0.3, x = car.x - Math.cos(car.yaw) * b, y = car.y - Math.sin(car.yaw) * b;
         for (const s of [-0.8, 0.8]) fx.smoke(new THREE.Vector3(x - Math.sin(car.yaw) * s, car.h + 0.15, -(y + Math.cos(car.yaw) * s)), { size: 0.16, life: 0.6, color: '#e2cfad', v: [0, 0.6, 0] });
       }
-      locator.update(powers.active('locator') ? (play.on ? play.seen : targets.list.filter((t) => t.hp > 0)).map((t) => ({ p: t.center, color: t.color ?? '#a8ff4d' })) : [], model.root.position);
+      locator.update(powers.active('locator') ? (play.on ? play.seen : targets.list.filter((t) => t.hp > 0)).map((t) => ({ p: t.center, color: t.color ?? '#a8ff4d' })) : [], model.root.position, !play.on);
       targets.update(dt, camera.position); fx.update(dt); message -= dt; hud();
       if ((frame = !frame)) renderer.shadowMap.needsUpdate = true; // every other frame is enough
     },

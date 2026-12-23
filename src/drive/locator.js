@@ -12,6 +12,12 @@ export function markAt({ x, y, z }, tan, aspect) {
   return { x: dx * k, y: dy * k, edge: true, angle: Math.atan2(dy, x) };
 }
 
+// Keeps the marks in view and, of the others, only the nearest: many arrows pile up at the edge.
+export function nearestArrow(marks) {
+  const near = Math.min(...marks.filter((m) => m.edge).map((m) => m.far));
+  return marks.filter((m) => !m.edge || m.far === near);
+}
+
 export function createLocator(box, camera) {
   const marks = [];
   const mark = () => {
@@ -19,18 +25,19 @@ export function createLocator(box, camera) {
     return { el, arrow: el.querySelector('i'), text: el.querySelector('span') };
   };
   return {
-    // items: { p: position, color }; from: position the distance is measured from.
-    update(items, from) {
+    // items: { p: position, color }; from: position the distance is measured from; few: one arrow at most.
+    update(items, from, few) {
       const tan = Math.tan((camera.fov * Math.PI) / 360);
-      while (marks.length < items.length) marks.push(mark());
+      let list = items.map(({ p, color }) => ({ ...markAt(p.clone().applyMatrix4(camera.matrixWorldInverse), tan, camera.aspect), color, far: p.distanceTo(from) }));
+      if (few) list = nearestArrow(list);
+      while (marks.length < list.length) marks.push(mark());
       marks.forEach(({ el, arrow, text }, i) => {
-        const item = items[i]; el.hidden = !item;
-        if (!item) return;
-        const m = markAt(item.p.clone().applyMatrix4(camera.matrixWorldInverse), tan, camera.aspect);
+        const m = list[i]; el.hidden = !m;
+        if (!m) return;
         el.style.left = `${(m.x + 1) * 50}%`; el.style.top = `${(1 - m.y) * 50}%`;
-        el.style.setProperty('--c', item.color); el.classList.toggle('edge', m.edge);
+        el.style.setProperty('--c', m.color); el.classList.toggle('edge', m.edge);
         arrow.style.transform = m.edge ? `rotate(${-m.angle}rad)` : '';
-        text.textContent = `${Math.round(item.p.distanceTo(from))} m`;
+        text.textContent = `${Math.round(m.far)} m`;
       });
     },
   };

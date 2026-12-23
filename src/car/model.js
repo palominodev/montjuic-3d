@@ -234,15 +234,23 @@ function shadowsOf(root) {
   });
 }
 
-// Another car in its own colour. Shares the geometry; the materials are its own.
-export function copyCar({ blank, wheels }, color) {
-  const root = blank.clone(), mats = new Map(), [chassis, ...hubs] = root.children;
+// Gives a car materials of its own and returns them.
+function ownMaterials(root) {
+  const mats = new Map();
   root.traverse((o) => {
     if (!o.isMesh) return;
     if (!mats.has(o.material)) mats.set(o.material, o.material.clone());
     o.material = mats.get(o.material);
-    if (o.name === 'paint') o.material.color.set(color);
   });
+  return mats;
+}
+// A copy that keeps the look of this moment, whatever happens to the car later.
+export function freeze(root) { const copy = root.clone(); ownMaterials(copy); return copy; }
+
+// Another car in its own colour. Shares the geometry; the materials are its own.
+export function copyCar({ blank, wheels }, color) {
+  const root = blank.clone(), mats = ownMaterials(root), [chassis, ...hubs] = root.children;
+  root.traverse((o) => { if (o.name === 'paint') o.material.color.set(color); });
   return {
     root, chassis, turret: chassis.children[1], shadows: shadowsOf(root),
     wheels: hubs.map((hub, i) => ({ hub, roll: hub.children[0], front: wheels[i].front })),
@@ -279,7 +287,7 @@ export function buildCar(renderer) {
   let triangles = 0;
   root.traverse((o) => { if (o.isMesh) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
   return {
-    shadows: shadowsOf(root), blank: root.clone(), root, chassis, turret, wheels, triangles, tail: mats.tail, paint: mats.paint,
+    shadows: shadowsOf(root), blank: freeze(root), root, chassis, turret, wheels, triangles, tail: mats.tail, paint: mats.paint,
     guns: [[0.72, 0.92, 2.2], [-0.72, 0.92, 2.2], [0.55, 0.32, 2.64], [-0.55, 0.32, 2.64]].map((v) => V3(...v)), roofGun: V3(0, 0.12, 0.95),
     pods: [V3(0.93, 1.3, -0.6), V3(-0.93, 1.3, -0.6)],
   };

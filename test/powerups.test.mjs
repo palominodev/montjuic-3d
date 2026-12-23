@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINE, POWERS, Pickup, Powers, mineTriggered } from '../src/drive/powerups.js';
+import { MINE, POWERS, Pickup, Powers, SPOTS, mineTriggered } from '../src/drive/powerups.js';
 import { GUN, MISSILE, Magazine } from '../src/drive/weapons.js';
 import { MAX_SPEED, createCar, step } from '../src/drive/physics.js';
 
@@ -16,6 +16,7 @@ test('a pickup is out of reach from far above', () => {
   assert.equal(new Pickup('shield', 10, 5, 2).take({ x: 10, y: 5, h: 12 }), false);
 });
 
+test('the map has two pickups of each power', () => assert.equal(SPOTS.length, POWERS.length * 2));
 test('the locator is the tenth power', () => {
   assert.equal(POWERS.length, 10); assert.equal(POWERS[9].id, 'locator');
 });

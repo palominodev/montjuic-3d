@@ -52,6 +52,17 @@ test('a car comes back at the point farthest from its rivals', () => {
   const far = ([x, y]) => Math.hypot(x - A.pos.x, y - A.pos.y);
   assert.equal(far(spot), Math.max(...RULES.spawns.map(far)));
 });
+test('a car never comes back at the point where it was destroyed', () => {
+  for (const spot of RULES.spawns) {
+    const { m, ids: [a, b], p: [A, B] } = duel();
+    B.pos = at(spot[0] + 3, spot[1]); A.pos = at(1000, 1000); kill(m, a, b); m.drain(); m.update(3);
+    assert.notDeepEqual(m.drain().find((e) => e.type === 'spawn').spot, spot);
+  }
+});
+test('when everybody leaves, the next ones get a whole match', () => {
+  const { m, ids } = duel(); m.update(290); ids.forEach((id) => m.leave(id));
+  m.join('c'); m.join('d'); assert.equal(m.left, RULES.time); assert.equal(m.phase, 'play');
+});
 test('nobody comes back on top of a pickup', () => {
   for (const [x, y] of RULES.spawns) for (const [a, b] of SPOTS) assert.ok(Math.hypot(x - a, y - b) >= 8, `${x},${y} is on ${a},${b}`);
 });
@@ -78,7 +89,7 @@ test('ten points win; the result stays and then a clean match starts', () => {
   for (let i = 0; i < 9; i++) { kill(m, a, b); revive(m); }
   assert.equal(m.phase, 'play'); A.powers.add('speed'); m.drain();
   kill(m, a, b);
-  assert.equal(m.phase, 'result'); assert.deepEqual(m.winners, [a]);
+  assert.equal(m.phase, 'result'); assert.deepEqual(m.winners, [{ id: a, name: 'P1' }]);
   m.hit(b, a); assert.equal(A.hp, 100);
   m.update(RULES.result);
   assert.equal(m.phase, 'play'); assert.equal(m.left, RULES.time);
@@ -87,8 +98,8 @@ test('ten points win; the result stays and then a clean match starts', () => {
 });
 test('after 5 minutes the one with most points wins and a tie has several winners', () => {
   const one = duel(3); kill(one.m, one.ids[2], one.ids[0]); one.m.update(300);
-  assert.equal(one.m.phase, 'result'); assert.deepEqual(one.m.winners, [one.ids[2]]);
-  const tie = duel(); tie.m.update(300); assert.deepEqual(tie.m.winners, tie.ids);
+  assert.equal(one.m.phase, 'result'); assert.deepEqual(one.m.winners.map((w) => w.id), [one.ids[2]]);
+  const tie = duel(); tie.m.update(300); assert.deepEqual(tie.m.winners.map((w) => w.id), tie.ids);
 });
 test('the clock waits for a second player', () => {
   const m = new Match(); m.join('a'); m.update(400);

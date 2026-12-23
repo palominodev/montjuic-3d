@@ -8,18 +8,21 @@ import { Match } from '../src/net/match.js';
 
 const TICK = 50, ALIVE = 5000, NAME = 16, STATE = 11;
 const PAGE = new URL('../dist/castillo-montjuic.html', import.meta.url);
+const number = (v) => (Number.isFinite(v) ? v : 0);
 const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
 export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(PAGE) }) {
   const match = new Match(), sockets = new Map(); // player id -> socket
+  let mines = []; // in place, for whoever joins later
   const http = createServer((req, res) => {
     if (req.url.split('?')[0] !== '/') { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }).end(page());
   });
   const wss = new WebSocketServer({ server: http, maxPayload: 2048 });
+  wss.on('error', () => {}); // the same error rejects the start below
   const send = (ws, m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
   const all = (m, but) => { for (const [id, ws] of sockets) if (id !== but) send(ws, m); };
-  const flush = () => { for (const { type, ...e } of match.drain()) all({ t: type, ...e }); };
+  const flush = () => { for (const { type, ...e } of match.drain()) { if (type === 'restart') mines = []; all({ t: type, ...e }); } };
 
   function receive(ws, m) {
     const id = ws.player;
@@ -27,17 +30,18 @@ export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(
       if (m.t !== 'join' || typeof m.name !== 'string') return;
       const p = match.join(m.name.trim().slice(0, NAME) || 'Jugador');
       if (!p) { send(ws, { t: 'full' }); ws.close(); return; }
-      ws.player = p.id; sockets.set(p.id, ws); send(ws, { t: 'welcome', id: p.id }); flush();
+      ws.player = p.id; sockets.set(p.id, ws); send(ws, { t: 'welcome', id: p.id }); for (const mine of mines) send(ws, mine); flush();
       return;
     }
     const alive = match.players.get(id).hp > 0;
     if (m.t === 'state' && numbers(m.s, STATE)) match.move(id, m.life, m.s);
     else if (m.t === 'shot' && alive && numbers(m.p, 3) && numbers(m.d, 3)) all({ t: 'shot', p: m.p, d: m.d, by: id }, id);
-    else if (m.t === 'missile' && alive && numbers(m.p, 3) && numbers(m.d, 3) && numbers(m.to, 3)) all({ t: 'missile', p: m.p, d: m.d, to: m.to, target: Number(m.target) || 0, by: id }, id);
-    else if (m.t === 'mine' && alive && numbers(m.p, 3) && Number.isInteger(m.n)) all({ t: 'mine', n: m.n, p: m.p, by: id }, id);
+    else if (m.t === 'missile' && alive && numbers(m.p, 3) && numbers(m.d, 3) && numbers(m.to, 3)) all({ t: 'missile', p: m.p, d: m.d, to: m.to, target: number(m.target), by: id }, id);
+    else if (m.t === 'mine' && alive && numbers(m.p, 3) && Number.isInteger(m.n)) { const mine = { t: 'mine', n: m.n, p: m.p, by: id }; mines.push(mine); all(mine, id); }
     else if (m.t === 'boom' && numbers(m.p, 3)) {
+      mines = mines.filter((o) => o.by !== id || o.n !== m.n);
       // World coordinates: y up, z south.
-      all({ t: 'boom', p: m.p, n: Number(m.n) || 0, by: id }, id); match.blast(id, { x: m.p[0], y: -m.p[2], h: m.p[1] }, m.id);
+      all({ t: 'boom', p: m.p, n: number(m.n), by: id }, id); match.blast(id, { x: m.p[0], y: -m.p[2], h: m.p[1] }, m.id);
     } else if (m.t === 'hit') match.hit(id, m.id);
     else if (m.t === 'take' && Number.isInteger(m.i)) { if (match.take(id, m.i)) send(ws, { t: 'took', power: match.pickups[m.i].id }); }
     else if (m.t === 'use' && typeof m.id === 'string') match.use(id, m.id);
@@ -52,7 +56,7 @@ export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (m && typeof m === 'object') receive(ws, m);
     });
-    ws.on('close', () => { if (ws.player) { sockets.delete(ws.player); match.leave(ws.player); all({ t: 'left', id: ws.player }); } });
+    ws.on('close', () => { if (ws.player) { sockets.delete(ws.player); match.leave(ws.player); mines = mines.filter((o) => o.by !== ws.player); all({ t: 'left', id: ws.player }); flush(); } });
   });
 
   let last = performance.now();
@@ -68,7 +72,7 @@ export function startServer({ port, host = '0.0.0.0', page = () => readFileSync(
   const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, ALIVE);
 
   return new Promise((ok, no) => {
-    http.once('error', no);
+    http.once('error', (e) => { clearInterval(tick); clearInterval(pulse); no(e); });
     http.listen(port, host, () => ok({
       match, port: http.address().port,
       close() { clearInterval(tick); clearInterval(pulse); for (const ws of wss.clients) ws.terminate(); wss.close(); return new Promise((done) => http.close(done)); },

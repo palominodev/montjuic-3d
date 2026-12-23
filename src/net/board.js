@@ -23,8 +23,8 @@ export function createBoard() {
       }
       let text = '';
       if (snap.phase === 'result') {
-        const who = snap.players.filter((p) => snap.winners.includes(p.id));
-        text = `${who.length > 1 ? `Empate: ${who.map((p) => p.name).join(' y ')}` : who[0]?.id === me ? '¡Ganaste!' : `Ganó ${who[0]?.name ?? ''}`} · Otra partida en ${s} s`;
+        const who = snap.winners;
+        text = `${who.length > 1 ? `Empate: ${who.map((p) => p.name).join(' y ')}` : who[0].id === me ? '¡Ganaste!' : `Ganó ${who[0].name}`} · Otra partida en ${s} s`;
       } else if (mine.hp <= 0) text = `Te destruyó ${killer}. Volvés en un momento.`;
       else if (mine.safe) text = 'Protegido';
       $('news').textContent = text; $('news').hidden = !text;
