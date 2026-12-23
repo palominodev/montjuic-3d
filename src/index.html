@@ -57,10 +57,22 @@ details p{margin:6px 0}
 #points{left:16px;top:16px}#points p{margin:0}
 #leave{position:absolute;right:16px;top:16px;pointer-events:auto;background:#14181fd9;border-radius:8px;padding:8px 14px}
 #leave:hover{background:#2a313d}
-#keys{left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+#keys{left:50%;top:16px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+.driving #lock:not([hidden]){display:block;position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border:3px dashed #ff6ad5;border-radius:50%;pointer-events:none}
+#lock{display:none}
+#powers{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px}
+.slot{position:relative;width:66px;height:70px;padding-top:9px;border-radius:9px;background:#14181fd9;text-align:center;overflow:hidden}
+.slot svg{width:28px;height:28px;fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.slot kbd{position:absolute;left:6px;top:3px;font:12px system-ui,sans-serif;color:#c9ced8}
+.slot b{position:absolute;right:6px;top:2px;font-size:14px}
+.slot span{display:block;font-size:11px;line-height:1.05}
+.slot i{position:absolute;left:0;bottom:0;height:4px;background:var(--c)}
+.slot.none{background:#14181f8c}.slot.none svg,.slot.none span{opacity:.5}
+.slot.on{box-shadow:inset 0 0 0 2px var(--c)}
 #allDown{left:50%;top:22%;transform:translateX(-50%);font-size:20px}
 #allDown[hidden]{display:none}
-@media(max-width:1100px){#keys{bottom:auto;top:16px;white-space:normal;width:44%}}
+@media(max-width:1300px){#powers{left:320px;transform:none}#keys{white-space:normal;width:44%}}
+@media(max-width:1090px){#powers{left:50%;bottom:130px;transform:translateX(-50%)}}
 @media(max-width:700px){
 #menu{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:36dvh;padding:12px}
 #info{left:8px;right:8px;top:8px;bottom:auto;width:auto}}
@@ -93,11 +105,13 @@ details p{margin:6px 0}
     <div id="gunBox"><p>Balas <span id="gunText"></span></p><div class="bar"><i id="gunBar"></i></div></div>
     <div id="rocketBox"><p>Misiles <span id="rocketText"></span></p><div class="bar"><i id="rocketBar"></i></div></div>
   </div>
-  <div id="keys" class="box">WASD o flechas: manejar · Q: salto turbo · Clic o espacio: balas · Clic derecho o E: misiles · R: recargar</div>
+  <div id="keys" class="box">WASD o flechas: manejar · Q: salto turbo · Clic o espacio: balas · Clic derecho o E: misiles · R: recargar · 1 a 9: poderes · F: mina</div>
+  <div id="powers"></div>
   <div id="dash" class="box"><b id="speed">0</b> km/h</div>
   <div id="allDown" class="box" hidden>¡Todos los blancos destruidos! Vuelven a aparecer.</div>
 </div>
 <div id="cross"></div>
+<div id="lock" hidden></div>
 <div id="loading">Cargando el modelo…</div>
 <!--APP-->
 </body>
