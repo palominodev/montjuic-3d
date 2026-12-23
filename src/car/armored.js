@@ -216,11 +216,11 @@ function wheel() { // off-road tyre and rim with a bolted ring
   return p;
 }
 
-export function assembleArmored(mats) {
+export function assembleArmored(mats, light) {
   const p = new Parts();
   shell(p); plating(p); hatches(p); nose(p); flanks(p); roof(p); tail(p);
   return assemble(mats, p, turretParts(), wheel(), {
-    turretAt: V3(0, 1.575, -0.14), track: 0.845, roofGun: V3(0, 0.16, 1.02),
+    turretAt: V3(0, 1.575, -0.14), track: 0.845, light, roofGun: V3(0, 0.16, 1.02),
     guns: [[1.2, 0.8, 1.34], [-1.2, 0.8, 1.34], [0.6, 0.585, 3.04], [-0.6, 0.585, 3.04]].map((v) => V3(...v)),
     pods: [V3(1.2, 1.0, -1.12), V3(-1.2, 1.0, -1.12), V3(0, 1.79, -0.58)],
   });
@@ -239,11 +239,11 @@ const worn = () => {
   });
 };
 
-export function buildArmored(renderer) {
+export function buildArmored(renderer, light) {
   const mats = materials(renderer), { envMap } = mats.steel, map = worn();
   const metal = (color, metalness, roughness, more) => new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap, envMapIntensity: 0.7, ...more });
   return assembleArmored({
     ...mats, hull: metal('#53565b', 0.55, 0.42, { map }), plate: metal('#404247', 0.6, 0.5, { map }), paint: metal('#e58a14', 0.2, 0.55, { map }),
     iron: metal('#2e3033', 0.7, 0.45), steel: metal('#777b80', 0.9, 0.36), rim: metal('#1b1c1e', 0.7, 0.42), rubber: metal('#17181a', 0, 0.9), glass: metal('#1a2226', 0.6, 0.08, { envMapIntensity: 1 }),
-  });
+  }, light);
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { AXLES, CUTS, FACE, GLASS, WHEEL_R, body, cabin, faces, fascia, find, greenhouse, onBody, onCabin, onFascia, shell, stripe, trace } from './body.js';
-import { Parts, smooth } from './surface.js';
+import { Parts, coarsen, smooth } from './surface.js';
 
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
@@ -258,13 +258,14 @@ export function copyCar({ blank, wheels }, color) {
   };
 }
 
-// Puts a car together: chassis, turret and four wheels. track: half the distance between the wheels of an axle.
-export function assemble(mats, body, turretParts, wheelParts, { turretAt, track, ...weapons }) {
+// Puts a car together: chassis, turret and four wheels. track: half the distance between the wheels of an axle. light: less detail, for phones.
+export function assemble(mats, body, turretParts, wheelParts, { turretAt, track, light = false, ...weapons }) {
+  const group = (parts) => { const g = parts.group(mats); if (light) coarsen(g, 0.025); return g; };
   const root = new THREE.Group(), chassis = new THREE.Group();
-  root.add(chassis); chassis.add(body.group(mats));
-  const turret = new THREE.Group(); turret.position.copy(turretAt); turret.rotation.order = 'YXZ'; turret.add(turretParts.group(mats)); chassis.add(turret);
+  root.add(chassis); chassis.add(group(body));
+  const turret = new THREE.Group(); turret.position.copy(turretAt); turret.rotation.order = 'YXZ'; turret.add(group(turretParts)); chassis.add(turret);
 
-  const source = wheelParts.group(mats), wheels = [];
+  const source = group(wheelParts), wheels = [];
   for (const z of AXLES) for (const s of [1, -1]) {
     const hub = new THREE.Group(), roll = new THREE.Group(), g = source.clone();
     if (s < 0) g.rotation.y = Math.PI;
@@ -278,7 +279,7 @@ export function assemble(mats, body, turretParts, wheelParts, { turretAt, track,
   return { shadows: shadowsOf(root), blank: freeze(root), root, chassis, turret, wheels, triangles, tail: mats.tail, paint: mats.paint, ...weapons };
 }
 
-export function buildCar(renderer) {
+export function buildCar(renderer, light) {
   const p = new Parts();
   shell(p); faces(p); greenhouse(p); details(p); machinery(p); helmet(p); pods(p); lid(p);
   cannon(p, place(0.72, 0.9, 1.2, true, -0.02), 0.075, 0.98); // on the fenders
@@ -291,7 +292,7 @@ export function buildCar(renderer) {
   t.both('iron', at(box(0.05, 0.16, 0.36, 0.015), 0.135, 0.08, -0.05)); t.both('steel', at(cyl(0.028, 0.028, 0.4, 24), 0.17, 0.05, -0.12));
   for (let i = 0; i < 6; i++) t.add(i % 2 ? 'steel' : 'iron', at(cyl(0.1 - i * 0.008, 0.1 - i * 0.008, 0.05, 40), 0, 0.12, -0.14 - i * 0.055));
   return assemble(materials(renderer), p, t, wheel(), {
-    turretAt: V3(0, 1.43, -0.42), track: 0.815, roofGun: V3(0, 0.12, 0.95),
+    turretAt: V3(0, 1.43, -0.42), track: 0.815, light, roofGun: V3(0, 0.12, 0.95),
     guns: [[0.72, 0.92, 2.2], [-0.72, 0.92, 2.2], [0.55, 0.32, 2.64], [-0.55, 0.32, 2.64]].map((v) => V3(...v)),
     pods: [V3(0.93, 1.3, -0.6), V3(-0.93, 1.3, -0.6)],
   });

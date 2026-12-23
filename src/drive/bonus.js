@@ -25,7 +25,8 @@ export function bubble(id, size) {
   return m;
 }
 
-export function createBonus({ scene, toon, field, caster }) {
+// use(id): a power was tapped, which the page only lets happen on a phone.
+export function createBonus({ scene, toon, field, caster, use }) {
   const root = new THREE.Group(), ring = new THREE.TorusGeometry(1.15, 0.07, 10, 48).rotateX(Math.PI / 2); scene.add(root);
   const looks = POWERS.map((p) => ({ icon: badge(p), ring: new THREE.MeshBasicMaterial({ color: p.color }) }));
   const pickups = SPOTS.map(([x, y], i) => {
@@ -49,6 +50,7 @@ export function createBonus({ scene, toon, field, caster }) {
   const slots = POWERS.map((p, i) => {
     const el = document.createElement('div'); el.className = 'slot'; el.title = p.name; el.style.setProperty('--c', p.color);
     el.innerHTML = `<kbd>${(i + 1) % 10}</kbd><svg viewBox="0 0 24 24"><path d="${p.icon}"/></svg><b></b><span>${p.name}</span><i></i>`;
+    el.addEventListener('pointerdown', () => use(p.id));
     document.getElementById('powers').append(el);
     return { id: p.id, el, count: el.querySelector('b'), text: el.querySelector('span'), bar: el.querySelector('i'), name: p.name };
   });
@@ -73,12 +75,12 @@ export function createBonus({ scene, toon, field, caster }) {
       age += dt; lamp.material.color.set(age % 0.6 < 0.3 ? '#ff3b30' : '#5a1512');
       for (const { rule, o, icon } of pickups) { rule.update(dt); o.visible = rule.ready; icon.position.y = 1.6 + Math.sin(age * 2.5 + rule.x) * 0.2; }
     },
-    hud(powers) {
+    hud(powers, touch) {
       for (const s of slots) {
         const left = powers.left[s.id], n = powers.stock[s.id];
         s.el.classList.toggle('on', left > 0); s.el.classList.toggle('none', !n && !left);
         s.count.textContent = n || ''; s.bar.style.width = `${(left / lasts(s.id)) * 100}%`;
-        s.text.textContent = !left ? s.name : s.id === 'mines' ? `F: ${powers.mines} · ${Math.ceil(left)} s` : `${Math.ceil(left)} s`;
+        s.text.textContent = !left ? s.name : s.id === 'mines' ? `${touch ? '' : 'F: '}${powers.mines} · ${Math.ceil(left)} s` : `${Math.ceil(left)} s`;
       }
     },
     reset() { for (const { rule } of pickups) rule.wait = 0; },

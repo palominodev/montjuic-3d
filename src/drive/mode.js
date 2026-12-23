@@ -10,6 +10,7 @@ import { createLocator } from './locator.js';
 import { WHEELBASE, createCar, step } from './physics.js';
 import { MINE, POWERS, Powers, mineTriggered } from './powerups.js';
 import { TARGET, createTargets } from './targets.js';
+import { REACH, createTouch, dragAim, softAim } from './touch.js';
 import { GUN, MISSILE, Magazine } from './weapons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,12 +18,15 @@ const START = [97, 41.4, Math.atan2(22, -20)]; // on the road, facing the bridge
 const TICK = 1 / 120, BULLET_SPEED = 240, MISSILE_SPEED = 75, BLAST = 7, RANGE = 500;
 const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'gun', KeyE: 'missile', KeyQ: 'jump', KeyR: 'reload', KeyF: 'mine', Escape: 'exit' };
 
-export function createDrive({ scene, camera, sun, renderer, controls, field, forest: trees, toon, onExit }) {
-  const garage = createGarage(renderer), fx = createEffects(scene, toon), forest = createForest(trees), targets = createTargets(scene, toon, field);
+// touch: played with the fingers, on a phone.
+export function createDrive({ scene, camera, sun, renderer, controls, field, forest: trees, toon, touch, onExit }) {
+  const garage = createGarage(renderer, touch), fx = createEffects(scene, toon), forest = createForest(trees), targets = createTargets(scene, toon, field);
   const caster = new THREE.Group(), toSun = new THREE.Vector3(); scene.add(caster);
-  const bonus = createBonus({ scene, toon, field, caster });
+  const bonus = createBonus({ scene, toon, field, caster, use: power });
   const locator = createLocator($('marks'), camera);
   const held = new Set(), pointer = new THREE.Vector2(0, 0.1), ray = new THREE.Raycaster();
+  const thumb = new THREE.Vector2(); // where the finger left the crosshair, before the help to aim
+  const fingers = createTouch($('touch'), { held, tap: act, drag: (dx, dy) => thumb.copy(dragAim(thumb, dx, dy, innerWidth, innerHeight)) });
   let model = null, ownPaint; // the chosen car and the colour it was built with
   let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame, powers, mines, planted;
 
@@ -62,7 +66,14 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     }
     return null;
   }
+  function helpAim() {
+    pointer.copy(thumb);
+    const t = nearest(REACH);
+    if (t) pointer.copy(softAim(thumb, t.center.clone().project(camera), camera.aspect));
+    $('cross').style.left = `${(pointer.x + 1) * 50}%`; $('cross').style.top = `${(1 - pointer.y) * 50}%`;
+  }
   function findAim() {
+    if (touch) helpAim();
     ray.setFromCamera(pointer, camera);
     const { origin: o, direction: d } = ray.ray, from = o.clone().addScaledVector(d, 9); // skip the car itself
     const wall = trace(from, d, RANGE), hit = foes().crossed(from, d, wall?.l ?? RANGE, play.id, true);
@@ -75,12 +86,12 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     }
     return { p: hit ? hit.t.center.clone() : wall ? wall.p : from.addScaledVector(d, RANGE), target: hit?.t };
   }
-  // Auto aim: the target on screen closest to the crosshair with a clear line from the car.
-  function nearest() {
+  // The target on screen closest to the crosshair, within reach, with a clear line from the car.
+  function nearest(reach = Infinity) {
     const from = model.turret.localToWorld(model.roofGun.clone()), near = [];
     for (const t of play.on ? play.seen : targets.list) {
       const s = t.center.clone().project(camera), off = Math.hypot((s.x - pointer.x) * camera.aspect, s.y - pointer.y);
-      if (t.hp > 0 && s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1 && t.center.distanceTo(from) < RANGE) near.push({ t, off });
+      if (t.hp > 0 && off < reach && s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1 && t.center.distanceTo(from) < RANGE) near.push({ t, off });
     }
     near.sort((a, b) => a.off - b.off);
     return near.find(({ t }) => { const d = t.center.clone().sub(from), l = d.length(); return !trace(from, d.normalize(), l - (play.on ? 2.5 : TARGET.radius)); })?.t;
@@ -188,7 +199,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     look.lean += (THREE.MathUtils.clamp(steer * car.speed * 0.0022, -0.05, 0.05) - look.lean) * (1 - Math.exp(-6 * dt));
     model.chassis.rotation.set(-look.dive, 0, look.lean);
     roll += car.speed * dt;
-    model.tail.emissiveIntensity = held.has('down') ? 2.2 : 0.6;
+    model.tail.emissiveIntensity = held.has('down') || fingers.state.throttle < 0 ? 2.2 : 0.6;
     toSun.copy(sun.position).sub(sun.target.position).setLength(0.95);
     poseCar(model, { x: car.x, y: car.y, h: look.h, yaw: car.yaw, pitch: look.pitch, roll: look.roll, speed: car.speed, steer }, roll, aim.p, toSun);
   }
@@ -207,9 +218,9 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     for (const [id, m] of [['gun', gun], ['rocket', rockets]]) {
       $(`${id}Bar`).style.width = `${(m.reloading ? m.progress : m.left / m.size) * 100}%`;
       $(`${id}Box`).classList.toggle('busy', m.reloading);
-      $(`${id}Text`).textContent = m.reloading ? `Recargando ${(m.timer / m.rate).toFixed(1)} s` : `${m.left} / ${m.size}`;
+      $(`${id}Text`).textContent = m.reloading ? `${touch ? '' : 'Recargando '}${(m.timer / m.rate).toFixed(1)} s` : `${m.left} / ${m.size}`;
     }
-    bonus.hud(powers);
+    bonus.hud(powers, touch); $('mineKey').classList.toggle('none', !powers.mines);
     $('speed').textContent = Math.round(Math.abs(car.speed) * 3.6);
     $('score').textContent = score; $('down').textContent = `${targets.down} / ${targets.list.length}`;
     $('allDown').hidden = !(message > 0);
@@ -217,10 +228,11 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   }
 
   function restart() {
-    bullets = []; missiles = []; mines = []; score = barrel = pod = roll = dust = message = planted = 0; held.clear();
-    bonus.reset(); rearm(); targets.reset(); pointer.set(0, 0.1); $('cross').style.left = '50%'; $('cross').style.top = '45%';
+    bullets = []; missiles = []; mines = []; score = barrel = pod = roll = dust = message = planted = 0; letGo();
+    bonus.reset(); rearm(); targets.reset(); pointer.set(0, 0.1); thumb.copy(pointer); $('cross').style.left = '50%'; $('cross').style.top = '45%';
     place(START);
   }
+  function letGo() { held.clear(); fingers.reset(); }
   function rearm() { powers = new Powers(); gun = new Magazine(GUN); rockets = new Magazine(MISSILE); applyPowers(); }
   function clearShots() { for (const m of [...missiles, ...mines]) scene.remove(m.mesh); bullets = []; missiles = []; mines = []; }
   function place(spot) {
@@ -245,27 +257,28 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     restart(); show(true); active = true;
   }
   function exit() {
-    active = false; held.clear(); clearShots(); play.stop(); model.paint.color.set(ownPaint);
+    active = false; letGo(); clearShots(); play.stop(); model.paint.color.set(ownPaint);
     fx.clear(); forest.reset(); show(false);
     camera.position.copy(saved.p); camera.quaternion.copy(saved.q); camera.fov = saved.fov; camera.updateProjectionMatrix();
     controls.enabled = true; renderer.shadowMap.needsUpdate = true; onExit();
   }
 
+  function act(k) { if (k === 'mine') dropMine(); else { gun.reload(); rockets.reload(); } }
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code], slot = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
     if (!active || !(k || slot) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
-    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[(+slot + 9) % 10].id) : dropMine(); return; }
-    if (k === 'exit') exit(); else if (k === 'reload') { gun.reload(); rockets.reload(); } else held.add(k);
+    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[(+slot + 9) % 10].id) : act(k); return; }
+    if (k === 'exit') exit(); else if (k === 'reload') act(k); else held.add(k);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
-  addEventListener('blur', () => held.clear());
+  addEventListener('blur', letGo);
   const el = renderer.domElement;
   el.addEventListener('pointerdown', (e) => { if (active) held.add(e.button === 2 ? 'click2' : 'click'); });
   addEventListener('pointerup', (e) => held.delete(e.button === 2 ? 'click2' : 'click'));
   el.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
   addEventListener('pointermove', (e) => {
-    if (!active) return;
+    if (!active || touch) return;
     pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     $('cross').style.left = `${e.clientX}px`; $('cross').style.top = `${e.clientY}px`;
   });
@@ -282,9 +295,9 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     get pickups() { return bonus.pickups.map((p) => p.rule); },
     get targets() { return targets.list; },
     update(delta) {
-      const dt = Math.min(delta, 0.1), on = (a) => (held.has(a) ? 1 : 0);
-      steer += (on('left') - on('right') - steer) * (1 - Math.exp(-9 * dt));
-      const input = { throttle: on('up') - on('down'), steer, jump: held.has('jump'), boost: powers.active('speed') ? 1.5 : 1 };
+      const dt = Math.min(delta, 0.1), on = (a) => (held.has(a) ? 1 : 0), { state } = fingers;
+      steer += (THREE.MathUtils.clamp(on('left') - on('right') + state.steer, -1, 1) - steer) * (1 - Math.exp(-9 * dt));
+      const input = { throttle: THREE.MathUtils.clamp(on('up') - on('down') + state.throttle, -1, 1), steer, jump: held.has('jump'), boost: powers.active('speed') ? 1.5 : 1 };
       for (lag = play.alive ? lag + dt : 0; lag >= TICK; lag -= TICK) {
         step(car, input, TICK, field);
         if (car.jumped) for (let i = 0; i < 14; i++) { const p = new THREE.Vector3(car.x, car.h + 0.3, -car.y); fx.fire(p, { spread: 1, color: '#7fd4ff', life: 0.3, v: [0, -4, 0] }); fx.smoke(p, { spread: 1.4, v: [(i % 4 - 1.5) * 3, 0.5, (i % 3 - 1) * 3] }); }
@@ -300,7 +313,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
       gun.update(dt); rockets.update(dt);
       if (play.alive && (held.has('gun') || held.has('click'))) shoot();
       if (play.alive && (held.has('missile') || held.has('click2'))) launch();
-      fly(dt); watchMines(dt);
+      fingers.frame(); fly(dt); watchMines(dt);
       dust += Math.abs(car.speed) * dt;
       if (car.grounded && dust > 3) {
         dust = 0; const b = WHEELBASE / 2 + 0.3, x = car.x - Math.cos(car.yaw) * b, y = car.y - Math.sin(car.yaw) * b;

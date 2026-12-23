@@ -115,3 +115,23 @@ export class Parts {
     return out;
   }
 }
+
+// Joins the points of a group closer than about `cell` and drops the triangles left without area.
+// Points are shared by every material, so no gaps open between them. Lights are too thin to be joined.
+export function coarsen(group, cell) {
+  const spots = new Map(), key = (x, y, z) => ((Math.round(x / cell) + 512) * 1024 + Math.round(y / cell) + 512) * 1024 + Math.round(z / cell) + 512;
+  for (const { name, geometry: g } of group.children) {
+    if (name === 'glow' || name === 'lamp') continue;
+    const { position: P, normal: N, uv: T } = g.attributes, p = [], n = [], t = [];
+    for (let i = 0; i < P.count; i += 3) {
+      const tri = [i, i + 1, i + 2].map((k) => {
+        const id = key(P.getX(k), P.getY(k), P.getZ(k));
+        if (!spots.has(id)) spots.set(id, [P.getX(k), P.getY(k), P.getZ(k)]);
+        return spots.get(id);
+      });
+      if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) continue;
+      tri.forEach((at, o) => { p.push(...at); n.push(N.getX(i + o), N.getY(i + o), N.getZ(i + o)); t.push(T.getX(i + o), T.getY(i + o)); });
+    }
+    for (const [k, list, size] of [['position', p, 3], ['normal', n, 3], ['uv', t, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(list, size));
+  }
+}

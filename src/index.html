@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <title>Castillo de Montjuïc en 3D</title>
 <style>
@@ -45,6 +46,7 @@ details p{margin:6px 0}
 #drive:hover{background:#8b3418}
 #multi{width:100%;padding:10px;margin:0 0 10px;border-radius:8px;background:#1f5f7a;color:#fff;font-weight:600}
 #multi:hover{background:#184c62}#multi[hidden],#join[hidden]{display:none}
+#full{width:100%;padding:8px;margin:0 0 10px;border-radius:8px;background:#eadfce}#full:hover{background:#dccdb6}#full[hidden]{display:none}
 #join{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 #name{flex:1;min-width:0;font:inherit;padding:7px 9px;border:1px solid #b9a88f;border-radius:6px;background:#fff}
 #enter{padding:7px 12px;border-radius:6px;background:#eadfce}#enter:hover{background:#dccdb6}
@@ -66,8 +68,10 @@ details p{margin:6px 0}
 #dash{right:16px;bottom:16px;text-align:right}
 #dash b{font-size:38px;line-height:1}
 #points{left:16px;top:16px}#points p{margin:0}
-#leave{position:absolute;right:16px;top:16px;pointer-events:auto;background:#14181fd9;border-radius:8px;padding:8px 14px}
-#leave:hover{background:#2a313d}
+#exits{position:absolute;right:16px;top:16px;display:flex;gap:8px}
+#exits button{pointer-events:auto;background:#14181fd9;border-radius:8px;padding:8px 14px}#exits button:hover{background:#2a313d}
+#exits #fullKey{display:grid;place-items:center;padding:0 10px}#exits #fullKey[hidden]{display:none}
+#fullKey svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2}#fullKey .in,#fullKey.on .out{display:none}#fullKey.on .in{display:inline}
 #keys{left:50%;top:16px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
 .driving #lock:not([hidden]){display:block;position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border:3px dashed #ff6ad5;border-radius:50%;pointer-events:none}
 #lock{display:none}
@@ -101,6 +105,35 @@ details p{margin:6px 0}
 @media(max-width:700px){
 #menu{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:36dvh;padding:12px}
 #info{left:8px;right:8px;top:8px;bottom:auto;width:auto}}
+#touch,#turn{display:none}
+.touch #name{font-size:16px}
+@media(max-height:500px){.touch #menu{left:8px;right:auto;top:8px;bottom:auto;width:272px;max-height:calc(100dvh - 16px)}.touch #info{left:auto;right:8px;top:auto;bottom:8px;width:300px}}
+.touch.driving{touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.touch #touch{display:block}.touch #keys,.touch .slot.none,.touch .slot kbd,.touch .pc{display:none}
+#stickZone,#aimZone{position:absolute;top:0;bottom:0;pointer-events:auto;touch-action:none}
+#stickZone{left:0;width:42%}#aimZone{right:0;width:58%}
+#stick{position:absolute;left:24px;bottom:24px;width:116px;height:116px;border-radius:50%;background:#14181f66;border:2px solid #ffffff80}
+#stick i{position:absolute;inset:30px;border-radius:50%;background:#fffc}
+#touch button{position:absolute;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#14181fb3;border:2px solid #ffffff80;pointer-events:auto;touch-action:none}
+#touch button.down{background:#a3401f}#touch button.none{opacity:.45}
+#touch svg{width:55%;height:55%;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#touch #gunKey{right:20px;bottom:20px;width:88px;height:88px}
+#touch #rocketKey{right:118px;bottom:16px;width:62px;height:62px}
+#touch #jumpKey{right:94px;bottom:90px;width:62px;height:62px}
+#touch #mineKey{right:36px;bottom:116px}#touch #reloadKey{right:36px;bottom:172px}
+.touch #hud{font-size:12px;line-height:1.3}.touch #hud .box{padding:6px 8px}
+.touch #points,.touch #board{left:8px;top:8px}.touch #board{width:140px;min-width:0}.touch #clock{margin:0 0 2px}
+.touch #table span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.touch #arms{left:156px;right:206px;top:8px;bottom:auto;width:auto;max-width:420px;margin:0 auto;grid-auto-flow:column;grid-auto-columns:1fr}
+.touch .bar{height:6px}
+.touch #exits{right:8px;top:8px;gap:6px}.touch #leave{padding:9px 12px}.touch #dash{right:120px;top:8px;bottom:auto}.touch #dash b{font-size:18px}
+.touch #powers{left:160px;right:196px;bottom:8px;transform:none;flex-wrap:wrap-reverse;justify-content:center;gap:4px}
+.touch .slot{width:58px;height:54px;padding-top:5px;pointer-events:auto;touch-action:none}.touch .slot svg{width:22px;height:22px}.touch .slot span{font-size:10px}
+.touch #hud #news,.touch #hud #allDown{font-size:15px;top:24%}
+@media(orientation:portrait){.touch #menu{max-height:58dvh}
+.touch.driving #cross,.touch.driving #lock{display:none!important}
+.touch #turn{position:absolute;inset:0;z-index:1;display:grid;place-content:center;padding:24px;background:#14181f;font-size:16px;text-align:center;pointer-events:auto}#turn b{font-size:22px}
+.touch #exits{z-index:2}.touch #exits button{background:#2a313d}}
 </style>
 </head>
 <body>
@@ -116,6 +149,8 @@ details p{margin:6px 0}
   <button id="drive">Conducir</button>
   <button id="multi" hidden>Multijugador</button>
   <form id="join" hidden><input id="name" maxlength="16" required placeholder="Tu nombre" aria-label="Tu nombre" autocomplete="off"><button id="enter">Entrar</button><p id="joinText" role="status"></p></form>
+  <button id="full">Pantalla completa</button>
+  <p id="fullText" hidden>En iPhone, tocá Compartir y «Agregar a inicio». Abrí el juego desde ese ícono y se ve sin las barras del navegador.</p>
   <div id="list"></div>
   <label>Hora <input id="hour" type="range" min="8" max="18" step="0.5" value="10.5"> <span id="hourText"></span></label>
   <label><input id="spin" type="checkbox"> Girar solo</label>
@@ -131,11 +166,21 @@ details p{margin:6px 0}
 </div>
 <div id="info" class="panel" hidden><h2 id="infoTitle"></h2><p id="infoText"></p></div>
 <div id="hud">
+  <div id="touch">
+    <div id="stickZone"></div><div id="aimZone"></div>
+    <div id="stick"><i></i></div>
+    <button id="gunKey" data-hold="gun" aria-label="Balas"><svg viewBox="0 0 24 24"><path d="M8 21V10a4 7 0 0 1 8 0v11zM8 17h8"/></svg></button>
+    <button id="rocketKey" data-hold="missile" aria-label="Misiles"><svg viewBox="0 0 24 24"><path d="M20 4c-6 0-10 4-12 8l4 4c4-2 8-6 8-12zM8 12H4l3-4h4M12 16v4l4-3v-4M7 17l-3 3"/></svg></button>
+    <button id="jumpKey" data-hold="jump" aria-label="Salto"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M5 19l7-7 7 7"/></svg></button>
+    <button id="mineKey" data-tap="mine" aria-label="Mina"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 .01 0zM12 7V3M12 17v4M7 12H3M17 12h4M8.5 8.5L5.6 5.6M15.5 8.5l2.9-2.9M8.5 15.5l-2.9 2.9M15.5 15.5l2.9 2.9"/></svg></button>
+    <button id="reloadKey" data-tap="reload" aria-label="Recargar"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></button>
+  </div>
+  <div id="turn"><p><b>Girá el celular para jugar</b></p><p>Si la pantalla no gira, desactivá el bloqueo de rotación.</p></div>
   <div id="marks"></div><div id="names"></div>
   <div id="board" class="box"><p id="clock"></p><ol id="table"></ol></div>
   <div id="news" class="box" hidden></div>
   <div id="points" class="box"><p>Puntos <b id="score">0</b></p><p>Blancos <b id="down"></b></p></div>
-  <button id="leave">Salir (Esc)</button>
+  <div id="exits"><button id="fullKey" title="Pantalla completa" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button><button id="leave">Salir<span class="pc"> (Esc)</span></button></div>
   <div id="arms" class="box">
     <div id="lifeBox"><p>Vida <span id="lifeText"></span></p><div class="bar"><i id="lifeBar"></i></div></div>
     <div id="gunBox"><p>Balas <span id="gunText"></span></p><div class="bar"><i id="gunBar"></i></div></div>

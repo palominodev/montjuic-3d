@@ -4,11 +4,12 @@ import { buildCar } from './model.js';
 
 const BUILD = { yellow: buildCar, armored: buildArmored };
 
-export function createGarage(renderer) {
+// light: cars with less detail, for phones.
+export function createGarage(renderer, light) {
   const built = new Map();
   return {
     get(id) {
-      if (!built.has(id)) built.set(id, BUILD[id](renderer));
+      if (!built.has(id)) built.set(id, BUILD[id](renderer, light));
       return built.get(id);
     },
   };
