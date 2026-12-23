@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const r = await build({
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false,
-  target: 'es2022',
+  target: 'es2022', loader: { '.webp': 'dataurl' },
 });
 const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 mkdirSync('dist', { recursive: true });

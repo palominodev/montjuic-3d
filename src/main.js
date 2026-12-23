@@ -3,6 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import site from '../data/site.json';
+import armoredPicture from './car/armored.webp';
+import { CARS } from './car/kinds.js';
+import yellowPicture from './car/yellow.webp';
 import { bounds, buildCastle, ground, inCastle } from './castle.js';
 import labels from './labels.js';
 import { brickTexture, groundTexture, slabTexture, tileTexture } from './paint.js';
@@ -146,30 +149,34 @@ function start() {
     a.download = 'castillo-montjuic.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
   };
   let drive = null;
-  // Builds the car if needed and then calls go, which starts driving.
-  const prepare = (go) => {
+  $('pic-yellow').src = yellowPicture; $('pic-armored').src = armoredPicture;
+  const chosen = () => document.querySelector('[name=car]:checked').value;
+  // Builds the cars that are missing and then calls go, which starts driving.
+  const prepare = (cars, go) => {
     if (drive?.active) return;
     $('drive').disabled = $('enter').disabled = true; $('drive').textContent = 'Preparando el carro…';
     // Let the button repaint before the car is built, which blocks the page the first time.
     setTimeout(() => {
       try {
         drive ??= createDrive({ scene, camera, sun, renderer, controls, toon, forest, field: buildField(bounds, builder, land), onExit: () => { tags.domElement.hidden = !$('pins').checked; } });
-        window.montjuic.drive = drive; go();
+        window.montjuic.drive = drive; drive.load(cars); go();
       } finally { $('drive').disabled = $('enter').disabled = false; $('drive').textContent = 'Conducir'; }
     }, 30);
   };
-  const enter = (...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); drive.enter(...match); };
-  $('drive').onclick = () => prepare(() => enter());
+  const enter = (car, ...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); drive.enter(car, ...match); };
+  $('drive').onclick = () => { const car = chosen(); prepare([car], () => enter(car)); };
   // The file opened with a double click has no server to play on.
   $('multi').hidden = !location.protocol.startsWith('http');
   $('multi').onclick = () => { $('join').hidden = !$('join').hidden; if (!$('join').hidden) $('name').focus(); };
   const say = (text) => { $('joinText').textContent = text; };
   $('join').onsubmit = (e) => {
     e.preventDefault(); say('');
-    prepare(() => {
+    const car = chosen();
+    // Both cars: a rival may bring the other one.
+    prepare(CARS.map((c) => c.id), () => {
       let playing = false;
-      connect($('name').value, {
-        onWelcome(net, id) { if (drive.active) { net.close(); return; } playing = true; enter(net, id); },
+      connect($('name').value, car, {
+        onWelcome(net, id) { if (drive.active) { net.close(); return; } playing = true; enter(car, net, id); },
         onFull: () => say('Partida llena. Probá de nuevo cuando salga alguien.'),
         onLost() { say(playing ? 'Se cortó la conexión con la partida.' : 'No se pudo entrar a la partida.'); if (playing && drive.active) drive.exit(); },
       });

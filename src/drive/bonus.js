@@ -25,7 +25,7 @@ export function bubble(id, size) {
   return m;
 }
 
-export function createBonus({ scene, toon, field, model, caster }) {
+export function createBonus({ scene, toon, field, caster }) {
   const root = new THREE.Group(), ring = new THREE.TorusGeometry(1.15, 0.07, 10, 48).rotateX(Math.PI / 2); scene.add(root);
   const looks = POWERS.map((p) => ({ icon: badge(p), ring: new THREE.MeshBasicMaterial({ color: p.color }) }));
   const pickups = SPOTS.map(([x, y], i) => {
@@ -36,10 +36,12 @@ export function createBonus({ scene, toon, field, model, caster }) {
   });
 
   const seen = new Map();
-  model.root.traverse((o) => { for (const m of [o.material ?? []].flat()) seen.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }); });
   const bubbles = [['shield', bubble('shield', 1)], ['life', bubble('life', 0.88)]];
-  for (const [, m] of bubbles) model.root.add(m);
   let ghost = false, age = 0;
+  function fade(on) {
+    ghost = on; caster.visible = !on;
+    for (const [m, was] of seen) { Object.assign(m, on ? { transparent: true, opacity: was.opacity * 0.14, depthWrite: false } : was); m.needsUpdate = true; }
+  }
 
   const mineBody = new THREE.Group(), lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12).translate(0, 0.36, 0), new THREE.MeshBasicMaterial({ color: '#ff3b30' }));
   mineBody.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.3, 28).translate(0, 0.15, 0), toon('#3a4152')), new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 10, 32).rotateX(Math.PI / 2).translate(0, 0.14, 0), toon('#ffc531')), lamp);
@@ -53,14 +55,19 @@ export function createBonus({ scene, toon, field, model, caster }) {
 
   return {
     root, pickups,
+    // Changes car. The last one may have been left see-through: undo that before noting how the new one looks, it can be the same.
+    wear(model) {
+      if (ghost) fade(false);
+      seen.clear(); for (const [, m] of bubbles) m.removeFromParent();
+      model.root.traverse((o) => { for (const m of [o.material ?? []].flat()) seen.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }); });
+      for (const [, m] of bubbles) model.root.add(m);
+    },
     mine() { const m = mineBody.clone(); scene.add(m); return m; },
     // Places of the pickups taken now.
     collect: (car) => pickups.flatMap(({ rule }, i) => (rule.take(car) ? [i] : [])),
     dress(powers) {
       for (const [id, m] of bubbles) m.visible = powers.active(id);
-      if (ghost === powers.active('ghost')) return;
-      ghost = !ghost; caster.visible = !ghost;
-      for (const [m, was] of seen) { Object.assign(m, ghost ? { transparent: true, opacity: was.opacity * 0.14, depthWrite: false } : was); m.needsUpdate = true; }
+      if (ghost !== powers.active('ghost')) fade(!ghost);
     },
     update(dt) {
       age += dt; lamp.material.color.set(age % 0.6 < 0.3 ? '#ff3b30' : '#5a1512');

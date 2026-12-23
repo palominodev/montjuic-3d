@@ -36,6 +36,11 @@ details p{margin:6px 0}
 #info h2{font-size:17px;margin:0 0 4px}
 #info p{margin:0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#cfdde6;font-size:18px;z-index:9}
+#cars{display:flex;gap:8px;min-width:0;margin:0 0 10px;padding:0;border:0}
+#cars legend{padding:0;margin:0 0 6px;font-weight:600}
+.car{flex:1;min-width:0;flex-wrap:wrap;justify-content:center;gap:4px 6px;margin:0;padding:0 0 5px;border:2px solid #eadfce;border-radius:8px;cursor:pointer}
+.car:hover{border-color:#dccdb6}.car:has(:checked){border-color:#a3401f;background:#eadfce}
+.car img{display:block;width:112px;max-width:100%;height:64px;object-fit:contain}.car input{margin:0}
 #drive{width:100%;padding:10px;margin:0 0 10px;border-radius:8px;background:#a3401f;color:#fff;font-weight:600}
 #drive:hover{background:#8b3418}
 #multi{width:100%;padding:10px;margin:0 0 10px;border-radius:8px;background:#1f5f7a;color:#fff;font-weight:600}
@@ -103,6 +108,11 @@ details p{margin:6px 0}
 <div id="menu" class="panel">
   <h1>Castillo de Montjuïc</h1>
   <p>Barcelona, siglo XVIII</p>
+  <fieldset id="cars">
+    <legend>Tu carro</legend>
+    <label class="car"><img id="pic-yellow" alt=""><input type="radio" name="car" value="yellow" checked>Deportivo</label>
+    <label class="car"><img id="pic-armored" alt=""><input type="radio" name="car" value="armored">Blindado</label>
+  </fieldset>
   <button id="drive">Conducir</button>
   <button id="multi" hidden>Multijugador</button>
   <form id="join" hidden><input id="name" maxlength="16" required placeholder="Tu nombre" aria-label="Tu nombre" autocomplete="off"><button id="enter">Entrar</button><p id="joinText" role="status"></p></form>

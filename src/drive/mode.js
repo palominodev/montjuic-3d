@@ -1,6 +1,6 @@
 // Drive mode: input, chase camera, shooting and HUD around the car rules.
 import * as THREE from 'three';
-import { buildCar } from '../car/model.js';
+import { createGarage } from '../car/garage.js';
 import { poseCar } from '../car/pose.js';
 import { createPlay, pack } from '../net/play.js';
 import { createBonus } from './bonus.js';
@@ -18,16 +18,16 @@ const TICK = 1 / 120, BULLET_SPEED = 240, MISSILE_SPEED = 75, BLAST = 7, RANGE =
 const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'gun', KeyE: 'missile', KeyQ: 'jump', KeyR: 'reload', KeyF: 'mine', Escape: 'exit' };
 
 export function createDrive({ scene, camera, sun, renderer, controls, field, forest: trees, toon, onExit }) {
-  const model = buildCar(renderer), fx = createEffects(scene, toon), forest = createForest(trees), targets = createTargets(scene, toon, field);
-  const caster = new THREE.Group(), toSun = new THREE.Vector3(); for (const { c } of model.shadows) caster.add(c);
-  scene.add(model.root, caster); const ownPaint = model.paint.color.getHex();
-  const bonus = createBonus({ scene, toon, field, model, caster });
+  const garage = createGarage(renderer), fx = createEffects(scene, toon), forest = createForest(trees), targets = createTargets(scene, toon, field);
+  const caster = new THREE.Group(), toSun = new THREE.Vector3(); scene.add(caster);
+  const bonus = createBonus({ scene, toon, field, caster });
   const locator = createLocator($('marks'), camera);
   const held = new Set(), pointer = new THREE.Vector2(0, 0.1), ray = new THREE.Raycaster();
+  let model = null, ownPaint; // the chosen car and the colour it was built with
   let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame, powers, mines, planted;
 
   const play = createPlay({
-    scene, camera, model, clear: (a, b) => { const d = b.clone().sub(a), l = d.length(); return !trace(a, d.normalize(), l - 1); },
+    scene, camera, garage, clear: (a, b) => { const d = b.clone().sub(a), l = d.length(); return !trace(a, d.normalize(), l - 1); },
     game: {
       spawn(spot) { place(spot); }, restart() { rearm(); clearShots(); },
       took: (id) => powers.add(id), sync: (gone) => bonus.pickups.forEach(({ rule }, i) => { rule.wait = gone.includes(i) ? 1 : 0; }),
@@ -102,8 +102,8 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   }
   function launch() {
     if (!rockets.fire()) return;
-    const side = pod++ % 2, p = muzzle(model.pods[side]);
-    const d = new THREE.Vector3(side ? -0.25 : 0.25, 0.4, 1).transformDirection(model.chassis.matrixWorld);
+    const from = model.pods[pod++ % model.pods.length], p = muzzle(from);
+    const d = new THREE.Vector3(Math.sign(from.x) * 0.25, 0.4, 1).transformDirection(model.chassis.matrixWorld);
     addMissile(p, d, aim.p.clone(), aim.target, play.id); play.send({ t: 'missile', p: pack(p), d: pack(d), to: pack(aim.p), target: aim.target?.id });
   }
   function addMissile(p, d, to, target, by) {
@@ -228,13 +228,20 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     look = { h: car.h, pitch: car.pitch, roll: car.roll, speed: 0, dive: 0, lean: 0, far: 8.2, dir: new THREE.Vector3(1, 0, 0) };
     chase(0, true); aim = findAim();
   }
-  const show = (on) => { model.root.visible = caster.visible = bonus.root.visible = on; targets.root.visible = on && !play.on; fx.show(on); document.body.classList.toggle('driving', on); };
+  const show = (on) => { if (model) model.root.visible = on; caster.visible = bonus.root.visible = on; targets.root.visible = on && !play.on; fx.show(on); document.body.classList.toggle('driving', on); };
 
-  // net, id: connection and player number in a multiplayer match.
-  function enter(net, id) {
+  function wear(next) {
+    if (model) scene.remove(model.root);
+    model = next; ownPaint = model.paint.color.getHex(); scene.add(model.root);
+    caster.clear(); for (const { c } of model.shadows) caster.add(c);
+    bonus.wear(model);
+  }
+  // kind: id of the chosen car. net, id: connection and player number in a multiplayer match.
+  function enter(kind, net, id) {
+    wear(garage.get(kind));
     saved = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
     camera.fov = 58; camera.updateProjectionMatrix(); controls.enabled = false;
-    if (net) play.start(net, id);
+    if (net) play.start(net, id, model);
     restart(); show(true); active = true;
   }
   function exit() {
@@ -266,7 +273,10 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   show(false);
 
   return {
-    enter, exit, model, play,
+    enter, exit, play,
+    // Builds cars ahead of time, so none has to be built in the middle of the game.
+    load(kinds) { for (const k of kinds) garage.get(k); },
+    get model() { return model; },
     get active() { return active; },
     get state() { return { powers, mines: mines.length, car, gun, rockets, score, down: targets.down, bullets: bullets.length, missiles: missiles.length }; },
     get pickups() { return bonus.pickups.map((p) => p.rule); },
