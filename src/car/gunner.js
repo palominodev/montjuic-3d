@@ -66,8 +66,8 @@ function trim(p) {
   outline(p, body, onBody(VENT, true), 0.007, 'stripe', 0.001);
   for (const z of AXLES) {
     outline(p, body, onBody(arc(z), false), 0.011, 'black');
-    p.both('black', at(new THREE.CylinderGeometry(ARCH + 0.012, ARCH + 0.012, 0.36, 56, 1, true, Math.PI * 0.4, Math.PI * 1.2).rotateZ(Math.PI / 2), 0.73, WHEEL_R, z));
-    p.both('black', at(new THREE.CircleGeometry(ARCH + 0.01, 48).rotateY(Math.PI / 2), 0.55, WHEEL_R, z));
+    p.both('black', at(new THREE.CylinderGeometry(ARCH + 0.012, ARCH + 0.012, 0.36, 56, 1, true, -0.15 * Math.PI, 1.3 * Math.PI).rotateZ(Math.PI / 2), 0.73, WHEEL_R, z));
+    p.both('black', at(new THREE.CircleGeometry(ARCH + 0.01, 48, 0, Math.PI).rotateY(Math.PI / 2), 0.55, WHEEL_R, z));
   }
   p.add('black', box(1.5, 0.05, 4.2).translate(0, 0.23, 0));
   // Skirts with an upturned end, mirrors, handles and hood pins
@@ -87,7 +87,7 @@ function nose(p) {
     const nx = Math.round((x1 - x0) / gap), ny = Math.round((y1 - y0) / gap), P = (i, j) => { const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny; return [x, y, z(x, y) - sink]; };
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) p.both('iron', (i + j) % 2 ? rod(P(i, j), P(i + 1, j + 1), 0.0035, 5) : rod(P(i + 1, j), P(i, j + 1), 0.0035, 5));
   };
-  net(0, 0.47, 0.49, 0.68, 0.035); net(0, 0.46, 0.3, 0.415, 0.04); net(0.62, 0.79, 0.31, 0.42, 0.035);
+  net(0, 0.5, 0.485, 0.725, 0.035); net(0, 0.46, 0.3, 0.415, 0.04); net(0.62, 0.79, 0.31, 0.42, 0.035);
   // Narrow lamps: a projector and three slanted bars
   const c = V3(0.735, 0.66, z(0.735, 0.66)), yaw = 0.42, lamp = (mat, g, dz = 0) => p.both(mat, at(g, c.x, c.y, c.z + dz, 0, yaw));
   lamp('steel', lathe([[0.046, -0.03], [0.05, 0.0], [0.043, 0.006], [0.036, -0.02]], 40), -0.012); lamp('glass', new THREE.SphereGeometry(0.036, 28, 20), -0.028); lamp('lamp', new THREE.TorusGeometry(0.041, 0.0045, 8, 44), -0.004); lamp('lamp', new THREE.SphereGeometry(0.015, 14, 10), 0.004);
@@ -99,19 +99,19 @@ function nose(p) {
   p.both('stripe', side([[1.93, 0.21], [2.3, 0.21], [2.2, 0.26], [1.98, 0.46], [1.9, 0.44]], 1.0, 0.014)); p.both('steel', rod([0.36, 0.21, 2.56], [0.36, 0.36, 2.47], 0.008, 10));
 
   // Bull bar with a winch
-  p.both('plate', side([[2.44, 0.24], [2.6, 0.2], [2.72, 0.24], [2.74, 0.4], [2.72, 0.66], [2.66, 0.74], [2.58, 0.74], [2.6, 0.62], [2.62, 0.42], [2.44, 0.36]], 0.42, 0.075));
-  for (const y of [0.27, 0.36, 0.63, 0.7]) p.both('steel', rivet(0.012).translate(0.428, y, 2.67)); for (const y of [0.3, 0.4, 0.66]) p.both('steel', rivet(0.011).translate(0.383, y, 2.735));
-  p.add('plate', box(0.72, 0.1, 0.09, 0.012).translate(0, 0.565, 2.69)); p.add('iron', box(0.66, 0.02, 0.06, 0.006).translate(0, 0.625, 2.685)); for (const x of [0.08, 0.2, 0.3]) p.both('steel', rivet(0.012).translate(x, 0.565, 2.737));
-  p.add('iron', box(0.72, 0.05, 0.12, 0.01).translate(0, 0.275, 2.62)); p.add('iron', across(0.05, 0.4, 32).translate(0, 0.42, 2.6)); for (let i = 0; i < 17; i++) p.add('steel', at(new THREE.TorusGeometry(0.052, 0.007, 6, 30).rotateY(Math.PI / 2), (i - 8) * 0.0145, 0.42, 2.6));
-  p.both('plate', box(0.13, 0.14, 0.14, 0.02).translate(0.235, 0.42, 2.6)); p.both('iron', across(0.045, 0.02).translate(0.17, 0.42, 2.6));
+  p.both('plate', side([[2.44, 0.24], [2.6, 0.2], [2.72, 0.24], [2.74, 0.36], [2.72, 0.56], [2.66, 0.63], [2.58, 0.63], [2.6, 0.54], [2.62, 0.4], [2.44, 0.36]], 0.42, 0.075));
+  for (const y of [0.27, 0.36, 0.52, 0.59]) p.both('steel', rivet(0.012).translate(0.428, y, 2.67)); for (const y of [0.3, 0.38, 0.56]) p.both('steel', rivet(0.011).translate(0.383, y, 2.735));
+  p.add('plate', box(0.72, 0.1, 0.09, 0.012).translate(0, 0.495, 2.69)); p.add('iron', box(0.66, 0.02, 0.06, 0.006).translate(0, 0.555, 2.685)); for (const x of [0.08, 0.2, 0.3]) p.both('steel', rivet(0.012).translate(x, 0.495, 2.737));
+  p.add('iron', box(0.72, 0.05, 0.12, 0.01).translate(0, 0.275, 2.62)); p.add('iron', across(0.05, 0.4, 32).translate(0, 0.385, 2.6)); for (let i = 0; i < 17; i++) p.add('steel', at(new THREE.TorusGeometry(0.052, 0.007, 6, 30).rotateY(Math.PI / 2), (i - 8) * 0.0145, 0.385, 2.6));
+  p.both('plate', box(0.13, 0.14, 0.14, 0.02).translate(0.235, 0.385, 2.6)); p.both('iron', across(0.045, 0.02).translate(0.17, 0.385, 2.6));
   p.add('steel', box(0.24, 0.022, 0.03, 0.006).translate(0, 0.395, 2.73)); p.add('steel', box(0.24, 0.022, 0.03, 0.006).translate(0, 0.325, 2.73)); p.both('steel', new THREE.CylinderGeometry(0.014, 0.014, 0.08, 16).translate(0.1, 0.36, 2.73));
   p.add('steel', at(new THREE.TorusGeometry(0.032, 0.01, 10, 26, Math.PI * 1.5), 0, 0.345, 2.775, 0, 0, 2.4)); p.add('iron', box(0.04, 0.04, 0.05, 0.008).translate(0, 0.39, 2.765));
   // Wire wings of the bull bar
-  const wing = [[0.44, 0.27, 2.66], [0.6, 0.31, 2.55], [0.7, 0.44, 2.46], [0.68, 0.6, 2.46], [0.44, 0.62, 2.66]];
+  const wing = [[0.44, 0.27, 2.66], [0.6, 0.31, 2.55], [0.7, 0.4, 2.46], [0.68, 0.51, 2.46], [0.44, 0.54, 2.66]];
   wing.forEach((q, i) => { const n = wing[(i + 1) % wing.length]; p.both('plate', rod(q, n, 0.019, 12)); p.both('plate', new THREE.SphereGeometry(0.019, 12, 8).translate(...q)); });
   for (let i = 0; i < 7; i++) for (const s of [-1, 1]) {
     const t = (i + 0.5) / 7, at2 = (k, y) => { const x = Math.min(0.68, Math.max(0.45, 0.45 + 0.23 * k)); return [x, y, 2.66 - (x - 0.44) * 0.78]; };
-    p.both('iron', rod(at2(t - s * 0.22, 0.32 + 0.1 * Math.max(0, t - 0.4)), at2(t + s * 0.22, 0.6), 0.004, 5));
+    p.both('iron', rod(at2(t - s * 0.22, 0.32 + 0.1 * Math.max(0, t - 0.4)), at2(t + s * 0.22, 0.52), 0.004, 5));
   }
   rocketPod(p, place(0.86, 0.38, 2.52, true), 0.105, 0.42); p.both('iron', box(0.12, 0.05, 0.2, 0.01).translate(0.78, 0.38, 2.2));
 }
@@ -219,9 +219,9 @@ export function assembleGunner(mats, light) {
 export function buildGunner(renderer, light) {
   const mats = materials(renderer), { envMap } = mats.steel, map = worn();
   const metal = (color, metalness, roughness, more) => new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap, envMapIntensity: 0.7, ...more });
-  Object.assign(mats.paint, { metalness: 0.45, roughness: 0.32 }); mats.paint.color.set('#b30f18');
+  Object.assign(mats.paint, { metalness: 0.45, roughness: 0.32 }); mats.paint.color.set('#8f0a12');
   return assembleGunner({
-    ...mats, stripe: metal('#101113', 0.3, 0.4), plate: metal('#45484c', 0.65, 0.48, { map }), iron: metal('#2c2e31', 0.7, 0.42), steel: metal('#8b9096', 0.9, 0.32), shell: metal('#5d6058', 0.5, 0.5, { map }),
+    ...mats, stripe: metal('#101113', 0.3, 0.4), plate: metal('#45484c', 0.65, 0.48, { map }), iron: metal('#2c2e31', 0.7, 0.42), steel: metal('#5f646a', 0.9, 0.34), shell: metal('#5d6058', 0.5, 0.5, { map }),
     brass: metal('#b98a3c', 0.9, 0.35), rim: metal('#141517', 0.7, 0.35), amber: metal('#c4141a', 0.3, 0.4), // amber: the brake calipers
   }, light);
 }

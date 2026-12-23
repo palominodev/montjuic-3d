@@ -4,6 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import site from '../data/site.json';
 import armoredPicture from './car/armored.webp';
+import gunnerPicture from './car/gunner.webp';
 import { CARS } from './car/kinds.js';
 import yellowPicture from './car/yellow.webp';
 import { bounds, buildCastle, ground, inCastle } from './castle.js';
@@ -152,7 +153,7 @@ function start() {
     a.download = 'castillo-montjuic.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
   };
   let drive = null;
-  $('pic-yellow').src = yellowPicture; $('pic-armored').src = armoredPicture;
+  $('pic-yellow').src = yellowPicture; $('pic-armored').src = armoredPicture; $('pic-gunner').src = gunnerPicture;
   const chosen = () => document.querySelector('[name=car]:checked').value;
   // Builds the cars that are missing and then calls go, which starts driving.
   const prepare = (cars, go) => {
