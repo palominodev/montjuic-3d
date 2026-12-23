@@ -2,23 +2,26 @@
 import * as THREE from 'three';
 import { buildCar } from '../car/model.js';
 import { WHEEL_R } from '../car/body.js';
+import { createBonus } from './bonus.js';
 import { createEffects } from './effects.js';
 import { createForest } from './forest.js';
 import { WHEELBASE, createCar, step } from './physics.js';
+import { POWERS, Powers, mineTriggered } from './powerups.js';
 import { TARGET, createTargets } from './targets.js';
 import { GUN, MISSILE, Magazine } from './weapons.js';
 
 const $ = (id) => document.getElementById(id);
 const START = [97, 41.4, Math.atan2(22, -20)]; // on the road, facing the bridge
 const TICK = 1 / 120, BULLET_SPEED = 240, MISSILE_SPEED = 75, BLAST = 7, RANGE = 500;
-const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'gun', KeyE: 'missile', KeyQ: 'jump', KeyR: 'reload', Escape: 'exit' };
+const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'gun', KeyE: 'missile', KeyQ: 'jump', KeyR: 'reload', KeyF: 'mine', Escape: 'exit' };
 
 export function createDrive({ scene, camera, sun, renderer, controls, field, forest: trees, toon, onExit }) {
   const model = buildCar(renderer), fx = createEffects(scene, toon), forest = createForest(trees), targets = createTargets(scene, toon, field);
   const caster = new THREE.Group(), toSun = new THREE.Vector3(); for (const { c } of model.shadows) caster.add(c);
   scene.add(model.root, caster); model.root.rotation.order = 'YXZ';
+  const bonus = createBonus({ scene, toon, field, model, caster });
   const held = new Set(), pointer = new THREE.Vector2(0, 0.1), ray = new THREE.Raycaster();
-  let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame;
+  let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame, powers, mines;
 
   const plan = (p) => field.height(p.x, -p.z);
   // First solid point along a ray, or null.
@@ -41,8 +44,24 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     ray.setFromCamera(pointer, camera);
     const { origin: o, direction: d } = ray.ray, from = o.clone().addScaledVector(d, 9); // skip the car itself
     const wall = trace(from, d, RANGE), hit = targets.crossed(from, d, wall?.l ?? RANGE);
-    $('cross').classList.toggle('on', !!hit);
+    const locked = powers.active('aim') && !hit ? nearest() : null;
+    $('cross').classList.toggle('on', !!(hit || locked)); $('lock').hidden = !locked;
+    if (locked) {
+      const s = locked.center.clone().project(camera);
+      $('lock').style.left = `${(s.x + 1) * innerWidth / 2}px`; $('lock').style.top = `${(1 - s.y) * innerHeight / 2}px`;
+      return { p: locked.center.clone(), target: locked };
+    }
     return { p: hit ? hit.t.center.clone() : wall ? wall.p : from.addScaledVector(d, RANGE), target: hit?.t };
+  }
+  // Auto aim: the target on screen closest to the crosshair with a clear line from the car.
+  function nearest() {
+    const from = model.turret.localToWorld(model.roofGun.clone()), near = [];
+    for (const t of targets.list) {
+      const s = t.center.clone().project(camera), off = Math.hypot((s.x - pointer.x) * camera.aspect, s.y - pointer.y);
+      if (t.hp > 0 && s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1 && t.center.distanceTo(from) < RANGE) near.push({ t, off });
+    }
+    near.sort((a, b) => a.off - b.off);
+    return near.find(({ t }) => { const d = t.center.clone().sub(from), l = d.length(); return !trace(from, d.normalize(), l - TARGET.radius); })?.t;
   }
   const muzzle = (v) => model.chassis.localToWorld(v.clone());
 
@@ -78,7 +97,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   function fly(dt) {
     bullets = bullets.filter((b) => {
       const l = BULLET_SPEED * dt, wall = trace(b.p, b.d, l), hit = targets.crossed(b.p, b.d, wall?.l ?? l);
-      if (hit) { knock(hit.t, 1); fx.spark(b.p.clone().addScaledVector(b.d, hit.k), [-b.d.x, b.d.z, -b.d.y]); return false; }
+      if (hit) { knock(hit.t, powers.active('damage') ? 2 : 1); fx.spark(b.p.clone().addScaledVector(b.d, hit.k), [-b.d.x, b.d.z, -b.d.y]); return false; }
       if (wall) { const n = field.normal(wall.p.x, -wall.p.z); fx.spark(wall.p, n); fx.mark(wall.p, n, 0.2); return false; }
       b.p.addScaledVector(b.d, l); b.l += l;
       return b.l < RANGE;
@@ -95,6 +114,32 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
       const tail = m.p.clone().addScaledVector(m.d, -0.6);
       fx.fire(tail, { size: 0.16, life: 0.1 }); fx.smoke(tail, { size: 0.13, life: 0.7, spread: 0.06 });
       return true;
+    });
+  }
+
+  function power(id) {
+    if (!powers.use(id)) return;
+    const { color } = POWERS.find((p) => p.id === id), at = new THREE.Vector3(car.x, car.h + 0.8, -car.y);
+    for (let i = 0; i < 16; i++) fx.fire(at, { size: 0.14, life: 0.6, color, spread: 1.6, v: [0, 5, 0] });
+  }
+  // Brings weapons and car look in line with the running powers.
+  function applyPowers() {
+    const load = powers.active('load') ? 2 : 1, rate = powers.active('reload') ? 2 : 1;
+    gun.resize(GUN.size * load); rockets.resize(MISSILE.size * load); gun.rate = rockets.rate = rate;
+    bonus.dress(powers);
+  }
+  function dropMine() {
+    if (!powers.dropMine()) return;
+    const p = new THREE.Vector3(car.x - Math.cos(car.yaw) * 3.4, 0, -(car.y - Math.sin(car.yaw) * 3.4));
+    if (plan(p) > car.h + 1.5) p.set(car.x, 0, -car.y); // a wall right behind
+    p.y = plan(p);
+    const mesh = bonus.mine(); mesh.position.copy(p); mines.push({ p, mesh, age: 0 });
+  }
+  function watchMines(dt) {
+    mines = mines.filter((m) => {
+      m.age += dt;
+      if (!mineTriggered(m.age, targets.list.filter((t) => t.hp > 0).map((t) => t.center.distanceTo(m.p)))) return true;
+      explode(m); return false;
     });
   }
 
@@ -133,8 +178,9 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     for (const [id, m] of [['gun', gun], ['rocket', rockets]]) {
       $(`${id}Bar`).style.width = `${(m.reloading ? m.progress : m.left / m.size) * 100}%`;
       $(`${id}Box`).classList.toggle('busy', m.reloading);
-      $(`${id}Text`).textContent = m.reloading ? `Recargando ${m.timer.toFixed(1)} s` : `${m.left} / ${m.size}`;
+      $(`${id}Text`).textContent = m.reloading ? `Recargando ${(m.timer / m.rate).toFixed(1)} s` : `${m.left} / ${m.size}`;
     }
+    bonus.hud(powers);
     $('speed').textContent = Math.round(Math.abs(car.speed) * 3.6);
     $('score').textContent = score; $('down').textContent = `${targets.down} / ${targets.list.length}`;
     $('allDown').hidden = !(message > 0);
@@ -142,12 +188,13 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
 
   function restart() {
     car = createCar(...START, field); gun = new Magazine(GUN); rockets = new Magazine(MISSILE);
-    bullets = []; missiles = []; score = barrel = pod = lag = steer = roll = dust = message = 0; held.clear();
+    powers = new Powers(); bonus.reset(); applyPowers();
+    bullets = []; missiles = []; mines = []; score = barrel = pod = lag = steer = roll = dust = message = 0; held.clear();
     look = { h: car.h, pitch: car.pitch, roll: car.roll, speed: 0, dive: 0, lean: 0, far: 8.2, dir: new THREE.Vector3(1, 0, 0) };
     targets.reset(); pointer.set(0, 0.1); $('cross').style.left = '50%'; $('cross').style.top = '45%';
     chase(0, true); aim = findAim();
   }
-  const show = (on) => { model.root.visible = caster.visible = targets.root.visible = on; fx.show(on); document.body.classList.toggle('driving', on); };
+  const show = (on) => { model.root.visible = caster.visible = targets.root.visible = bonus.root.visible = on; fx.show(on); document.body.classList.toggle('driving', on); };
 
   function enter() {
     saved = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
@@ -155,16 +202,17 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     restart(); show(true); active = true;
   }
   function exit() {
-    active = false; held.clear(); for (const m of missiles) scene.remove(m.mesh);
+    active = false; held.clear(); for (const m of [...missiles, ...mines]) scene.remove(m.mesh);
     fx.clear(); forest.reset(); show(false);
     camera.position.copy(saved.p); camera.quaternion.copy(saved.q); camera.fov = saved.fov; camera.updateProjectionMatrix();
     controls.enabled = true; renderer.shadowMap.needsUpdate = true; onExit();
   }
 
   addEventListener('keydown', (e) => {
-    const k = KEYS[e.code];
-    if (!active || !k || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = KEYS[e.code], slot = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+    if (!active || !(k || slot) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
+    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[slot - 1].id) : dropMine(); return; }
     if (k === 'exit') exit(); else if (k === 'reload') { gun.reload(); rockets.reload(); } else held.add(k);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
@@ -184,12 +232,13 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   return {
     enter, exit, model,
     get active() { return active; },
-    get state() { return { car, gun, rockets, score, down: targets.down, bullets: bullets.length, missiles: missiles.length }; },
+    get state() { return { powers, mines: mines.length, car, gun, rockets, score, down: targets.down, bullets: bullets.length, missiles: missiles.length }; },
+    get pickups() { return bonus.pickups.map((p) => p.rule); },
     get targets() { return targets.list; },
     update(delta) {
       const dt = Math.min(delta, 0.1), on = (a) => (held.has(a) ? 1 : 0);
       steer += (on('left') - on('right') - steer) * (1 - Math.exp(-9 * dt));
-      const input = { throttle: on('up') - on('down'), steer, jump: held.has('jump') };
+      const input = { throttle: on('up') - on('down'), steer, jump: held.has('jump'), boost: powers.active('speed') ? 1.5 : 1 };
       for (lag += dt; lag >= TICK; lag -= TICK) {
         step(car, input, TICK, field);
         if (car.jumped) for (let i = 0; i < 14; i++) { const p = new THREE.Vector3(car.x, car.h + 0.3, -car.y); fx.fire(p, { spread: 1, color: '#7fd4ff', life: 0.3, v: [0, -4, 0] }); fx.smoke(p, { spread: 1.4, v: [(i % 4 - 1.5) * 3, 0.5, (i % 3 - 1) * 3] }); }
@@ -197,11 +246,13 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
       }
       for (const t of forest.hit(car)) fx.smoke(new THREE.Vector3(t.x, t.h + 1.5, -t.y), { size: 0.6, color: '#5fae6b', spread: 0.5 });
       forest.update(dt);
+      for (const id of bonus.collect(car)) powers.add(id);
+      powers.update(dt); applyPowers(); bonus.update(dt);
       pose(dt); chase(dt); forest.unveil(camera.position, car); aim = findAim();
       gun.update(dt); rockets.update(dt);
       if (held.has('gun') || held.has('click')) shoot();
       if (held.has('missile') || held.has('click2')) launch();
-      fly(dt);
+      fly(dt); watchMines(dt);
       dust += Math.abs(car.speed) * dt;
       if (car.grounded && dust > 3) {
         dust = 0; const b = WHEELBASE / 2 + 0.3, x = car.x - Math.cos(car.yaw) * b, y = car.y - Math.sin(car.yaw) * b;
