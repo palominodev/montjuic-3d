@@ -5,19 +5,19 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { AXLES, CUTS, FACE, GLASS, WHEEL_R, body, cabin, faces, fascia, find, greenhouse, onBody, onCabin, onFascia, shell, stripe, trace } from './body.js';
 import { Parts, smooth } from './surface.js';
 
-const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
-const box = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
-const cyl = (r0, r1, l, n = 28) => new THREE.CylinderGeometry(r1, r0, l, n).rotateX(Math.PI / 2); // along z, r1 in front
-const lathe = (points, n = 48) => new THREE.LatheGeometry(points.map(([r, z]) => new THREE.Vector2(r, z)), n).rotateX(Math.PI / 2);
-const tube = (points, r, closed = false, sides = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed, 'centripetal'), Math.min(400, points.length * 2), r, sides, closed);
+export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+export const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
+export const box = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
+export const cyl = (r0, r1, l, n = 28) => new THREE.CylinderGeometry(r1, r0, l, n).rotateX(Math.PI / 2); // along z, r1 in front
+export const lathe = (points, n = 48) => new THREE.LatheGeometry(points.map(([r, z]) => new THREE.Vector2(r, z)), n).rotateX(Math.PI / 2);
+export const tube = (points, r, closed = false, sides = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed, 'centripetal'), Math.min(400, points.length * 2), r, sides, closed);
 
-function canvas(size, draw) {
+export function canvas(size, draw) {
   const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-function materials(renderer) {
+export function materials(renderer) {
   const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(), envMap = pm.fromScene(room, 0.03).texture;
   room.dispose(); pm.dispose();
   const weave = canvas(64, (g) => {
@@ -65,7 +65,7 @@ function cannon(p, place, r, len) {
   put('iron', at(box(r * 0.5, r * 0.45, len * 0.5), 0, r * 0.72, len * 0.32));
   put('steel', at(cyl(r * 0.13, r * 0.13, len * 0.62, 16), r * 0.72, -r * 0.42, len * 0.38));
 }
-const place = (x, y, z, both = false, rx = 0, ry = 0) => ({ matrix: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0)).setPosition(x, y, z), both });
+export const place = (x, y, z, both = false, rx = 0, ry = 0) => ({ matrix: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0)).setPosition(x, y, z), both });
 
 function machinery(p) {
   let seed = 77; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -227,7 +227,7 @@ function wheel() {
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 function shadowsOf(root) {
   const casters = [];
-  root.traverse((o) => { if (o.isMesh && ['paint', 'carbon', 'rubber', 'iron'].includes(o.name)) casters.push(o); });
+  root.traverse((o) => { if (o.isMesh && ['paint', 'carbon', 'rubber', 'iron', 'hull', 'plate'].includes(o.name)) casters.push(o); });
   return casters.map((o) => {
     const c = new THREE.Mesh(o.geometry, unseen); c.castShadow = true; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false;
     return { o, c };
@@ -258,14 +258,31 @@ export function copyCar({ blank, wheels }, color) {
   };
 }
 
+// Puts a car together: chassis, turret and four wheels. track: half the distance between the wheels of an axle.
+export function assemble(mats, body, turretParts, wheelParts, { turretAt, track, ...weapons }) {
+  const root = new THREE.Group(), chassis = new THREE.Group();
+  root.add(chassis); chassis.add(body.group(mats));
+  const turret = new THREE.Group(); turret.position.copy(turretAt); turret.rotation.order = 'YXZ'; turret.add(turretParts.group(mats)); chassis.add(turret);
+
+  const source = wheelParts.group(mats), wheels = [];
+  for (const z of AXLES) for (const s of [1, -1]) {
+    const hub = new THREE.Group(), roll = new THREE.Group(), g = source.clone();
+    if (s < 0) g.rotation.y = Math.PI;
+    roll.add(g); hub.add(roll); hub.position.set(s * track, WHEEL_R, z); root.add(hub);
+    const caliper = new THREE.Mesh(at(box(0.05, 0.2, 0.07, 0.015), s * 0.02, 0.05, -0.185), mats.amber); hub.add(caliper);
+    wheels.push({ hub, roll, front: z > 0 });
+  }
+  root.rotation.order = 'YXZ';
+  let triangles = 0;
+  root.traverse((o) => { if (o.isMesh) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
+  return { shadows: shadowsOf(root), blank: freeze(root), root, chassis, turret, wheels, triangles, tail: mats.tail, paint: mats.paint, ...weapons };
+}
+
 export function buildCar(renderer) {
-  const mats = materials(renderer), root = new THREE.Group(), chassis = new THREE.Group();
-  root.add(chassis);
   const p = new Parts();
   shell(p); faces(p); greenhouse(p); details(p); machinery(p); helmet(p); pods(p); lid(p);
   cannon(p, place(0.72, 0.9, 1.2, true, -0.02), 0.075, 0.98); // on the fenders
   cannon(p, place(0.55, 0.32, 2.0, true), 0.045, 0.62); // in the bumper
-  chassis.add(p.group(mats));
 
   const t = new Parts(); // roof cannon, turns towards the aim
   cannon(t, place(0, 0.12, -0.1), 0.125, 1.0); cannon(t, place(0.13, 0.25, 0.0), 0.04, 0.6);
@@ -273,22 +290,9 @@ export function buildCar(renderer) {
   t.add('paint', at(box(0.2, 0.09, 0.34, 0.03), 0, 0.27, 0.02, 0.1)); t.add('amber', at(box(0.09, 0.05, 0.2, 0.015), -0.13, 0.22, 0.05));
   t.both('iron', at(box(0.05, 0.16, 0.36, 0.015), 0.135, 0.08, -0.05)); t.both('steel', at(cyl(0.028, 0.028, 0.4, 24), 0.17, 0.05, -0.12));
   for (let i = 0; i < 6; i++) t.add(i % 2 ? 'steel' : 'iron', at(cyl(0.1 - i * 0.008, 0.1 - i * 0.008, 0.05, 40), 0, 0.12, -0.14 - i * 0.055));
-  const turret = new THREE.Group(); turret.position.set(0, 1.43, -0.42); turret.rotation.order = 'YXZ'; turret.add(t.group(mats)); chassis.add(turret);
-
-  const source = wheel().group(mats), wheels = [];
-  for (const z of AXLES) for (const s of [1, -1]) {
-    const hub = new THREE.Group(), roll = new THREE.Group(), g = source.clone();
-    if (s < 0) g.rotation.y = Math.PI;
-    roll.add(g); hub.add(roll); hub.position.set(s * 0.815, WHEEL_R, z); root.add(hub);
-    const caliper = new THREE.Mesh(at(box(0.05, 0.2, 0.07, 0.015), s * 0.02, 0.05, -0.185), mats.amber); hub.add(caliper);
-    wheels.push({ hub, roll, front: z > 0 });
-  }
-  root.rotation.order = 'YXZ';
-  let triangles = 0;
-  root.traverse((o) => { if (o.isMesh) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
-  return {
-    shadows: shadowsOf(root), blank: freeze(root), root, chassis, turret, wheels, triangles, tail: mats.tail, paint: mats.paint,
-    guns: [[0.72, 0.92, 2.2], [-0.72, 0.92, 2.2], [0.55, 0.32, 2.64], [-0.55, 0.32, 2.64]].map((v) => V3(...v)), roofGun: V3(0, 0.12, 0.95),
+  return assemble(materials(renderer), p, t, wheel(), {
+    turretAt: V3(0, 1.43, -0.42), track: 0.815, roofGun: V3(0, 0.12, 0.95),
+    guns: [[0.72, 0.92, 2.2], [-0.72, 0.92, 2.2], [0.55, 0.32, 2.64], [-0.55, 0.32, 2.64]].map((v) => V3(...v)),
     pods: [V3(0.93, 1.3, -0.6), V3(-0.93, 1.3, -0.6)],
-  };
+  });
 }
