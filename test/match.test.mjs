@@ -105,3 +105,7 @@ test('the clock waits for a second player', () => {
   const m = new Match(); m.join('a'); m.update(400);
   assert.equal(m.phase, 'play'); assert.equal(m.left, RULES.time);
 });
+test('a player keeps the car chosen on joining and the yellow one is the default', () => {
+  const m = new Match();
+  assert.equal(m.join('a', 'armored').car, 'armored'); assert.equal(m.join('b').car, 'yellow'); assert.equal(m.join('c', 'constructor').car, 'yellow');
+});
