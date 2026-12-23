@@ -222,6 +222,42 @@ function wheel() {
   return p;
 }
 
+// The sun's shadow bias, tuned for the castle, swallows shadows this small. Invisible casters moved
+// towards the sun by the same distance bring them back in the right place.
+const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function shadowsOf(root) {
+  const casters = [];
+  root.traverse((o) => { if (o.isMesh && ['paint', 'carbon', 'rubber', 'iron'].includes(o.name)) casters.push(o); });
+  return casters.map((o) => {
+    const c = new THREE.Mesh(o.geometry, unseen); c.castShadow = true; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false;
+    return { o, c };
+  });
+}
+
+// Gives a car materials of its own and returns them.
+function ownMaterials(root) {
+  const mats = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!mats.has(o.material)) mats.set(o.material, o.material.clone());
+    o.material = mats.get(o.material);
+  });
+  return mats;
+}
+// A copy that keeps the look of this moment, whatever happens to the car later.
+export function freeze(root) { const copy = root.clone(); ownMaterials(copy); return copy; }
+
+// Another car in its own colour. Shares the geometry; the materials are its own.
+export function copyCar({ blank, wheels }, color) {
+  const root = blank.clone(), mats = ownMaterials(root), [chassis, ...hubs] = root.children;
+  root.traverse((o) => { if (o.name === 'paint') o.material.color.set(color); });
+  return {
+    root, chassis, turret: chassis.children[1], shadows: shadowsOf(root),
+    wheels: hubs.map((hub, i) => ({ hub, roll: hub.children[0], front: wheels[i].front })),
+    dispose() { for (const m of mats.values()) m.dispose(); },
+  };
+}
+
 export function buildCar(renderer) {
   const mats = materials(renderer), root = new THREE.Group(), chassis = new THREE.Group();
   root.add(chassis);
@@ -247,18 +283,11 @@ export function buildCar(renderer) {
     const caliper = new THREE.Mesh(at(box(0.05, 0.2, 0.07, 0.015), s * 0.02, 0.05, -0.185), mats.amber); hub.add(caliper);
     wheels.push({ hub, roll, front: z > 0 });
   }
-  // The sun's shadow bias, tuned for the castle, swallows shadows this small. Invisible casters moved
-  // towards the sun by the same distance bring them back in the right place.
-  const casters = [], unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  root.traverse((o) => { if (o.isMesh && ['paint', 'carbon', 'rubber', 'iron'].includes(o.name)) casters.push(o); });
-  const shadows = casters.map((o) => {
-    const c = new THREE.Mesh(o.geometry, unseen); c.castShadow = true; c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false;
-    return { o, c };
-  });
+  root.rotation.order = 'YXZ';
   let triangles = 0;
   root.traverse((o) => { if (o.isMesh) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
   return {
-    shadows, root, chassis, turret, wheels, triangles, tail: mats.tail,
+    shadows: shadowsOf(root), blank: freeze(root), root, chassis, turret, wheels, triangles, tail: mats.tail, paint: mats.paint,
     guns: [[0.72, 0.92, 2.2], [-0.72, 0.92, 2.2], [0.55, 0.32, 2.64], [-0.55, 0.32, 2.64]].map((v) => V3(...v)), roofGun: V3(0, 0.12, 0.95),
     pods: [V3(0.93, 1.3, -0.6), V3(-0.93, 1.3, -0.6)],
   };

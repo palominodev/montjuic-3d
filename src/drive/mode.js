@@ -1,12 +1,14 @@
 // Drive mode: input, chase camera, shooting and HUD around the car rules.
 import * as THREE from 'three';
 import { buildCar } from '../car/model.js';
-import { WHEEL_R } from '../car/body.js';
+import { poseCar } from '../car/pose.js';
+import { createPlay, pack } from '../net/play.js';
 import { createBonus } from './bonus.js';
 import { createEffects } from './effects.js';
 import { createForest } from './forest.js';
+import { createLocator } from './locator.js';
 import { WHEELBASE, createCar, step } from './physics.js';
-import { POWERS, Powers, mineTriggered } from './powerups.js';
+import { MINE, POWERS, Powers, mineTriggered } from './powerups.js';
 import { TARGET, createTargets } from './targets.js';
 import { GUN, MISSILE, Magazine } from './weapons.js';
 
@@ -18,10 +20,30 @@ const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA:
 export function createDrive({ scene, camera, sun, renderer, controls, field, forest: trees, toon, onExit }) {
   const model = buildCar(renderer), fx = createEffects(scene, toon), forest = createForest(trees), targets = createTargets(scene, toon, field);
   const caster = new THREE.Group(), toSun = new THREE.Vector3(); for (const { c } of model.shadows) caster.add(c);
-  scene.add(model.root, caster); model.root.rotation.order = 'YXZ';
+  scene.add(model.root, caster); const ownPaint = model.paint.color.getHex();
   const bonus = createBonus({ scene, toon, field, model, caster });
+  const locator = createLocator($('marks'), camera);
   const held = new Set(), pointer = new THREE.Vector2(0, 0.1), ray = new THREE.Raycaster();
-  let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame, powers, mines;
+  let car, gun, rockets, bullets, missiles, score, barrel, pod, lag, active = false, steer, look, saved, roll, aim, dust, message, frame, powers, mines, planted;
+
+  const play = createPlay({
+    scene, camera, model, clear: (a, b) => { const d = b.clone().sub(a), l = d.length(); return !trace(a, d.normalize(), l - 1); },
+    game: {
+      spawn(spot) { place(spot); }, restart() { rearm(); clearShots(); },
+      took: (id) => powers.add(id), sync: (gone) => bonus.pickups.forEach(({ rule }, i) => { rule.wait = gone.includes(i) ? 1 : 0; }),
+      died: (at) => fx.blast(at),
+      shot(m) { const p = new THREE.Vector3(...m.p); bullets.push({ p, d: new THREE.Vector3(...m.d), l: 0, by: m.by }); fx.fire(p, { size: 0.2, life: 0.07, color: '#d9f3ff' }); },
+      missile: (m) => addMissile(new THREE.Vector3(...m.p), new THREE.Vector3(...m.d), new THREE.Vector3(...m.to), play.find(m.target), m.by),
+      mine: (m) => addMine(new THREE.Vector3(...m.p), m.n, m.by),
+      boom(m) {
+        const mine = (o) => o.by === m.by && o.n === m.n;
+        for (const o of mines) if (mine(o)) scene.remove(o.mesh);
+        mines = mines.filter((o) => !mine(o)); boom(new THREE.Vector3(...m.p));
+      },
+      gone(id) { for (const o of [...mines, ...missiles]) if (o.by === id) scene.remove(o.mesh); mines = mines.filter((o) => o.by !== id); missiles = missiles.filter((o) => o.by !== id); },
+    },
+  });
+  const foes = () => (play.on ? play : targets);
 
   const plan = (p) => field.height(p.x, -p.z);
   // First solid point along a ray, or null.
@@ -43,7 +65,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   function findAim() {
     ray.setFromCamera(pointer, camera);
     const { origin: o, direction: d } = ray.ray, from = o.clone().addScaledVector(d, 9); // skip the car itself
-    const wall = trace(from, d, RANGE), hit = targets.crossed(from, d, wall?.l ?? RANGE);
+    const wall = trace(from, d, RANGE), hit = foes().crossed(from, d, wall?.l ?? RANGE, play.id, true);
     const locked = powers.active('aim') && !hit ? nearest() : null;
     $('cross').classList.toggle('on', !!(hit || locked)); $('lock').hidden = !locked;
     if (locked) {
@@ -56,16 +78,17 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   // Auto aim: the target on screen closest to the crosshair with a clear line from the car.
   function nearest() {
     const from = model.turret.localToWorld(model.roofGun.clone()), near = [];
-    for (const t of targets.list) {
+    for (const t of play.on ? play.seen : targets.list) {
       const s = t.center.clone().project(camera), off = Math.hypot((s.x - pointer.x) * camera.aspect, s.y - pointer.y);
       if (t.hp > 0 && s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1 && t.center.distanceTo(from) < RANGE) near.push({ t, off });
     }
     near.sort((a, b) => a.off - b.off);
-    return near.find(({ t }) => { const d = t.center.clone().sub(from), l = d.length(); return !trace(from, d.normalize(), l - TARGET.radius); })?.t;
+    return near.find(({ t }) => { const d = t.center.clone().sub(from), l = d.length(); return !trace(from, d.normalize(), l - (play.on ? 2.5 : TARGET.radius)); })?.t;
   }
   const muzzle = (v) => model.chassis.localToWorld(v.clone());
 
   function knock(t, damage) {
+    if (play.on) { play.send({ t: 'hit', id: t.id }); return; }
     if (!targets.damage(t, damage)) return;
     fx.blast(t.center); score += TARGET.points;
     if (targets.down === targets.list.length) { targets.reset(); message = 4; }
@@ -73,31 +96,42 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   function shoot() {
     if (!gun.fire()) return;
     const k = barrel++ % 5, p = k === 4 ? model.turret.localToWorld(model.roofGun.clone()) : muzzle(model.guns[k]);
-    bullets.push({ p, d: aim.p.clone().sub(p).normalize(), l: 0 });
+    const d = aim.p.clone().sub(p).normalize();
+    bullets.push({ p, d, l: 0, by: play.id }); play.send({ t: 'shot', p: pack(p), d: pack(d) });
     fx.fire(p, { size: 0.2, life: 0.07, color: '#d9f3ff' });
   }
   function launch() {
     if (!rockets.fire()) return;
     const side = pod++ % 2, p = muzzle(model.pods[side]);
     const d = new THREE.Vector3(side ? -0.25 : 0.25, 0.4, 1).transformDirection(model.chassis.matrixWorld);
+    addMissile(p, d, aim.p.clone(), aim.target, play.id); play.send({ t: 'missile', p: pack(p), d: pack(d), to: pack(aim.p), target: aim.target?.id });
+  }
+  function addMissile(p, d, to, target, by) {
     const mesh = new THREE.Group(); mesh.add(rocketBody.clone()); scene.add(mesh);
-    missiles.push({ p, d, to: aim.p.clone(), target: aim.target, age: 0, mesh });
+    missiles.push({ p, d, to, target, by, age: 0, mesh });
     for (let i = 0; i < 5; i++) fx.smoke(p, { size: 0.12, life: 0.5, v: d.toArray().map((v) => -v * 3), spread: 0.12 });
   }
   const rocketBody = new THREE.Group();
   for (const [g, c] of [[new THREE.CylinderGeometry(0.09, 0.09, 0.8, 20).rotateX(Math.PI / 2), '#e8eaee'], [new THREE.ConeGeometry(0.09, 0.25, 20).rotateX(Math.PI / 2).translate(0, 0, 0.52), '#d8321f'],
     [new THREE.BoxGeometry(0.42, 0.015, 0.18).translate(0, 0, -0.32), '#4a4f63'], [new THREE.BoxGeometry(0.015, 0.42, 0.18).translate(0, 0, -0.32), '#4a4f63']]) rocketBody.add(new THREE.Mesh(g, toon(c)));
 
-  function explode(m) {
-    fx.blast(m.p); scene.remove(m.mesh);
-    const n = field.normal(m.p.x, -m.p.z), h = plan(m.p);
-    if (Math.abs(m.p.y - h) < 1.5 || n[2] < 0.5) fx.mark(m.p, n, 2.2);
+  function boom(p) {
+    fx.blast(p);
+    const n = field.normal(p.x, -p.z), h = plan(p);
+    if (Math.abs(p.y - h) < 1.5 || n[2] < 0.5) fx.mark(p, n, 2.2);
+  }
+  // hit: the rival a missile ran into.
+  function explode(m, hit) {
+    scene.remove(m.mesh);
+    if (m.by !== play.id) return; // its owner says where it explodes
+    boom(m.p);
+    if (play.on) { play.send({ t: 'boom', p: pack(m.p), n: m.n, id: hit?.id }); return; }
     for (const t of targets.list) if (t.hp > 0 && t.center.distanceTo(m.p) < BLAST) knock(t, TARGET.hp);
   }
   function fly(dt) {
     bullets = bullets.filter((b) => {
-      const l = BULLET_SPEED * dt, wall = trace(b.p, b.d, l), hit = targets.crossed(b.p, b.d, wall?.l ?? l);
-      if (hit) { knock(hit.t, powers.active('damage') ? 2 : 1); fx.spark(b.p.clone().addScaledVector(b.d, hit.k), [-b.d.x, b.d.z, -b.d.y]); return false; }
+      const l = BULLET_SPEED * dt, wall = trace(b.p, b.d, l), hit = foes().crossed(b.p, b.d, wall?.l ?? l, b.by);
+      if (hit) { if (b.by === play.id) knock(hit.t, powers.active('damage') ? 2 : 1); fx.spark(b.p.clone().addScaledVector(b.d, hit.k), [-b.d.x, b.d.z, -b.d.y]); return false; }
       if (wall) { const n = field.normal(wall.p.x, -wall.p.z); fx.spark(wall.p, n); fx.mark(wall.p, n, 0.2); return false; }
       b.p.addScaledVector(b.d, l); b.l += l;
       return b.l < RANGE;
@@ -107,8 +141,8 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
       m.age += dt;
       const goal = m.target?.hp > 0 ? m.target.center : m.to, want = goal.clone().sub(m.p), far = want.length();
       if (m.age > 0.18) m.d.lerp(want.normalize(), 1 - Math.exp(-(4 + m.age * 7) * dt)).normalize();
-      const l = MISSILE_SPEED * Math.min(1, 0.35 + m.age) * dt, wall = trace(m.p, m.d, l), hit = targets.crossed(m.p, m.d, wall?.l ?? l);
-      if (hit || wall || far < l + 0.4 || m.age > 9) { if (wall) m.p.copy(wall.p); explode(m); return false; }
+      const l = MISSILE_SPEED * Math.min(1, 0.35 + m.age) * dt, wall = trace(m.p, m.d, l), hit = foes().crossed(m.p, m.d, wall?.l ?? l, m.by);
+      if (hit || wall || far < l + 0.4 || m.age > 9) { if (wall) m.p.copy(wall.p); explode(m, hit?.t); return false; }
       m.p.addScaledVector(m.d, l);
       m.mesh.position.copy(m.p); m.mesh.lookAt(m.p.clone().add(m.d));
       const tail = m.p.clone().addScaledVector(m.d, -0.6);
@@ -118,7 +152,8 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   }
 
   function power(id) {
-    if (!powers.use(id)) return;
+    if (!play.alive || !powers.use(id)) return;
+    play.send({ t: 'use', id });
     const { color } = POWERS.find((p) => p.id === id), at = new THREE.Vector3(car.x, car.h + 0.8, -car.y);
     for (let i = 0; i < 16; i++) fx.fire(at, { size: 0.14, life: 0.6, color, spread: 1.6, v: [0, 5, 0] });
   }
@@ -129,39 +164,33 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     bonus.dress(powers);
   }
   function dropMine() {
-    if (!powers.dropMine()) return;
+    if (!play.alive || !powers.dropMine()) return;
     const p = new THREE.Vector3(car.x - Math.cos(car.yaw) * 3.4, 0, -(car.y - Math.sin(car.yaw) * 3.4));
     if (plan(p) > car.h + 1.5) p.set(car.x, 0, -car.y); // a wall right behind
     p.y = plan(p);
-    const mesh = bonus.mine(); mesh.position.copy(p); mines.push({ p, mesh, age: 0 });
+    addMine(p, ++planted, play.id); play.send({ t: 'mine', n: planted, p: pack(p) });
   }
+  function addMine(p, n, by) { const mesh = bonus.mine(); mesh.position.copy(p); mines.push({ p, n, by, mesh, age: 0 }); }
   function watchMines(dt) {
     mines = mines.filter((m) => {
       m.age += dt;
-      if (!mineTriggered(m.age, targets.list.filter((t) => t.hp > 0).map((t) => t.center.distanceTo(m.p)))) return true;
+      if (m.by !== play.id || !mineTriggered(m.age, foes().list.filter((t) => t.hp > 0).map((t) => t.center.distanceTo(m.p)), play.on ? MINE.car : MINE.reach)) return true;
       explode(m); return false;
     });
   }
 
   function pose(dt) {
-    const { root, chassis, turret, wheels } = model;
     look.h += (car.h - look.h) * (1 - Math.exp(-(car.grounded ? 24 : 60) * dt));
     look.pitch += (car.pitch - look.pitch) * (1 - Math.exp(-12 * dt)); look.roll += (car.roll - look.roll) * (1 - Math.exp(-12 * dt));
-    root.position.set(car.x, look.h, -car.y); root.rotation.set(-look.pitch, car.yaw + Math.PI / 2, look.roll);
     // Body leans under braking and in corners.
     const push = (car.speed - look.speed) / Math.max(dt, 1e-3); look.speed = car.speed;
     look.dive += (THREE.MathUtils.clamp(push * 0.0016, -0.035, 0.03) - look.dive) * (1 - Math.exp(-7 * dt));
     look.lean += (THREE.MathUtils.clamp(steer * car.speed * 0.0022, -0.05, 0.05) - look.lean) * (1 - Math.exp(-6 * dt));
-    chassis.rotation.set(-look.dive, 0, look.lean);
-    roll += (car.speed * dt) / WHEEL_R;
-    for (const w of wheels) { w.roll.rotation.x = roll; if (w.front) w.hub.rotation.y = steer * 0.5 / (1 + Math.abs(car.speed) * 0.03); }
+    model.chassis.rotation.set(-look.dive, 0, look.lean);
+    roll += car.speed * dt;
     model.tail.emissiveIntensity = held.has('down') ? 2.2 : 0.6;
-    root.updateMatrixWorld(true);
-    const local = chassis.worldToLocal(aim.p.clone()).sub(turret.position);
-    turret.rotation.set(-THREE.MathUtils.clamp(Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.12, 0.9), Math.atan2(local.x, local.z), 0);
-    turret.updateMatrixWorld(true);
     toSun.copy(sun.position).sub(sun.target.position).setLength(0.95);
-    for (const { o, c } of model.shadows) { c.matrixWorld.copy(o.matrixWorld); for (let i = 0; i < 3; i++) c.matrixWorld.elements[12 + i] += toSun.getComponent(i); }
+    poseCar(model, { x: car.x, y: car.y, h: look.h, yaw: car.yaw, pitch: look.pitch, roll: look.roll, speed: car.speed, steer }, roll, aim.p, toSun);
   }
   function chase(dt, snap) {
     const f = new THREE.Vector3(Math.cos(car.yaw), 0, -Math.sin(car.yaw)), k = snap ? 1 : 1 - Math.exp(-5 * dt);
@@ -184,35 +213,42 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
     $('speed').textContent = Math.round(Math.abs(car.speed) * 3.6);
     $('score').textContent = score; $('down').textContent = `${targets.down} / ${targets.list.length}`;
     $('allDown').hidden = !(message > 0);
+    if (play.on) play.hud();
   }
 
   function restart() {
-    car = createCar(...START, field); gun = new Magazine(GUN); rockets = new Magazine(MISSILE);
-    powers = new Powers(); bonus.reset(); applyPowers();
-    bullets = []; missiles = []; mines = []; score = barrel = pod = lag = steer = roll = dust = message = 0; held.clear();
+    bullets = []; missiles = []; mines = []; score = barrel = pod = roll = dust = message = planted = 0; held.clear();
+    bonus.reset(); rearm(); targets.reset(); pointer.set(0, 0.1); $('cross').style.left = '50%'; $('cross').style.top = '45%';
+    place(START);
+  }
+  function rearm() { powers = new Powers(); gun = new Magazine(GUN); rockets = new Magazine(MISSILE); applyPowers(); }
+  function clearShots() { for (const m of [...missiles, ...mines]) scene.remove(m.mesh); bullets = []; missiles = []; mines = []; }
+  function place(spot) {
+    car = createCar(...spot, field); lag = steer = 0;
     look = { h: car.h, pitch: car.pitch, roll: car.roll, speed: 0, dive: 0, lean: 0, far: 8.2, dir: new THREE.Vector3(1, 0, 0) };
-    targets.reset(); pointer.set(0, 0.1); $('cross').style.left = '50%'; $('cross').style.top = '45%';
     chase(0, true); aim = findAim();
   }
-  const show = (on) => { model.root.visible = caster.visible = targets.root.visible = bonus.root.visible = on; fx.show(on); document.body.classList.toggle('driving', on); };
+  const show = (on) => { model.root.visible = caster.visible = bonus.root.visible = on; targets.root.visible = on && !play.on; fx.show(on); document.body.classList.toggle('driving', on); };
 
-  function enter() {
+  // net, id: connection and player number in a multiplayer match.
+  function enter(net, id) {
     saved = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
     camera.fov = 58; camera.updateProjectionMatrix(); controls.enabled = false;
+    if (net) play.start(net, id);
     restart(); show(true); active = true;
   }
   function exit() {
-    active = false; held.clear(); for (const m of [...missiles, ...mines]) scene.remove(m.mesh);
+    active = false; held.clear(); clearShots(); play.stop(); model.paint.color.set(ownPaint);
     fx.clear(); forest.reset(); show(false);
     camera.position.copy(saved.p); camera.quaternion.copy(saved.q); camera.fov = saved.fov; camera.updateProjectionMatrix();
     controls.enabled = true; renderer.shadowMap.needsUpdate = true; onExit();
   }
 
   addEventListener('keydown', (e) => {
-    const k = KEYS[e.code], slot = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+    const k = KEYS[e.code], slot = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
     if (!active || !(k || slot) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
-    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[slot - 1].id) : dropMine(); return; }
+    if (slot || k === 'mine') { if (!e.repeat) slot ? power(POWERS[(+slot + 9) % 10].id) : dropMine(); return; }
     if (k === 'exit') exit(); else if (k === 'reload') { gun.reload(); rockets.reload(); } else held.add(k);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
@@ -230,7 +266,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
   show(false);
 
   return {
-    enter, exit, model,
+    enter, exit, model, play,
     get active() { return active; },
     get state() { return { powers, mines: mines.length, car, gun, rockets, score, down: targets.down, bullets: bullets.length, missiles: missiles.length }; },
     get pickups() { return bonus.pickups.map((p) => p.rule); },
@@ -239,25 +275,28 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
       const dt = Math.min(delta, 0.1), on = (a) => (held.has(a) ? 1 : 0);
       steer += (on('left') - on('right') - steer) * (1 - Math.exp(-9 * dt));
       const input = { throttle: on('up') - on('down'), steer, jump: held.has('jump'), boost: powers.active('speed') ? 1.5 : 1 };
-      for (lag += dt; lag >= TICK; lag -= TICK) {
+      for (lag = play.alive ? lag + dt : 0; lag >= TICK; lag -= TICK) {
         step(car, input, TICK, field);
         if (car.jumped) for (let i = 0; i < 14; i++) { const p = new THREE.Vector3(car.x, car.h + 0.3, -car.y); fx.fire(p, { spread: 1, color: '#7fd4ff', life: 0.3, v: [0, -4, 0] }); fx.smoke(p, { spread: 1.4, v: [(i % 4 - 1.5) * 3, 0.5, (i % 3 - 1) * 3] }); }
         if (car.impact > 7) for (let i = 0; i < 8; i++) fx.smoke(new THREE.Vector3(car.x, car.h + 0.2, -car.y), { spread: 1.5, color: '#d9c3a0' });
       }
-      for (const t of forest.hit(car)) fx.smoke(new THREE.Vector3(t.x, t.h + 1.5, -t.y), { size: 0.6, color: '#5fae6b', spread: 0.5 });
+      for (const c of [car, ...play.list.map((r) => r.shown)]) for (const t of forest.hit(c)) fx.smoke(new THREE.Vector3(t.x, t.h + 1.5, -t.y), { size: 0.6, color: '#5fae6b', spread: 0.5 });
       forest.update(dt);
-      for (const id of bonus.collect(car)) powers.add(id);
+      if (play.alive) for (const i of bonus.collect(car)) { if (play.on) { play.report(); play.send({ t: 'take', i }); } else powers.add(bonus.pickups[i].rule.id); }
       powers.update(dt); applyPowers(); bonus.update(dt);
-      pose(dt); chase(dt); forest.unveil(camera.position, car); aim = findAim();
+      pose(dt); model.root.visible = play.alive; caster.visible = play.alive && !powers.active('ghost');
+      if (play.on) play.update(dt, [car.x, car.y, look.h, car.yaw, look.pitch, look.roll, car.speed, steer], aim.p, toSun);
+      chase(dt); forest.unveil(camera.position, car); aim = findAim();
       gun.update(dt); rockets.update(dt);
-      if (held.has('gun') || held.has('click')) shoot();
-      if (held.has('missile') || held.has('click2')) launch();
+      if (play.alive && (held.has('gun') || held.has('click'))) shoot();
+      if (play.alive && (held.has('missile') || held.has('click2'))) launch();
       fly(dt); watchMines(dt);
       dust += Math.abs(car.speed) * dt;
       if (car.grounded && dust > 3) {
         dust = 0; const b = WHEELBASE / 2 + 0.3, x = car.x - Math.cos(car.yaw) * b, y = car.y - Math.sin(car.yaw) * b;
         for (const s of [-0.8, 0.8]) fx.smoke(new THREE.Vector3(x - Math.sin(car.yaw) * s, car.h + 0.15, -(y + Math.cos(car.yaw) * s)), { size: 0.16, life: 0.6, color: '#e2cfad', v: [0, 0.6, 0] });
       }
+      locator.update(powers.active('locator') ? (play.on ? play.seen : targets.list.filter((t) => t.hp > 0)).map((t) => ({ p: t.center, color: t.color ?? '#a8ff4d' })) : [], model.root.position, !play.on);
       targets.update(dt, camera.position); fx.update(dt); message -= dt; hud();
       if ((frame = !frame)) renderer.shadowMap.needsUpdate = true; // every other frame is enough
     },

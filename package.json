@@ -5,10 +5,12 @@
   "scripts": {
     "data": "python3 tools/fetch_data.py",
     "build": "node tools/build.mjs",
+    "start": "node server/server.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   }
 }

@@ -9,6 +9,7 @@ import { brickTexture, groundTexture, slabTexture, tileTexture } from './paint.j
 import { toWorld } from './geometry.js';
 import { buildField } from './drive/field.js';
 import { createDrive } from './drive/mode.js';
+import { connect } from './net/client.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(1751);
@@ -145,17 +146,34 @@ function start() {
     a.download = 'castillo-montjuic.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
   };
   let drive = null;
-  $('drive').onclick = () => {
+  // Builds the car if needed and then calls go, which starts driving.
+  const prepare = (go) => {
     if (drive?.active) return;
-    $('drive').disabled = true; $('drive').textContent = 'Preparando el carro…';
+    $('drive').disabled = $('enter').disabled = true; $('drive').textContent = 'Preparando el carro…';
     // Let the button repaint before the car is built, which blocks the page the first time.
     setTimeout(() => {
       try {
         drive ??= createDrive({ scene, camera, sun, renderer, controls, toon, forest, field: buildField(bounds, builder, land), onExit: () => { tags.domElement.hidden = !$('pins').checked; } });
-        select(null); flight = null; tags.domElement.hidden = true; $('drive').blur();
-        drive.enter(); window.montjuic.drive = drive;
-      } finally { $('drive').disabled = false; $('drive').textContent = 'Conducir'; }
+        window.montjuic.drive = drive; go();
+      } finally { $('drive').disabled = $('enter').disabled = false; $('drive').textContent = 'Conducir'; }
     }, 30);
+  };
+  const enter = (...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); drive.enter(...match); };
+  $('drive').onclick = () => prepare(() => enter());
+  // The file opened with a double click has no server to play on.
+  $('multi').hidden = !location.protocol.startsWith('http');
+  $('multi').onclick = () => { $('join').hidden = !$('join').hidden; if (!$('join').hidden) $('name').focus(); };
+  const say = (text) => { $('joinText').textContent = text; };
+  $('join').onsubmit = (e) => {
+    e.preventDefault(); say('');
+    prepare(() => {
+      let playing = false;
+      connect($('name').value, {
+        onWelcome(net, id) { if (drive.active) { net.close(); return; } playing = true; enter(net, id); },
+        onFull: () => say('Partida llena. Probá de nuevo cuando salga alguien.'),
+        onLost() { say(playing ? 'Se cortó la conexión con la partida.' : 'No se pudo entrar a la partida.'); if (playing && drive.active) drive.exit(); },
+      });
+    });
   };
   controls.addEventListener('start', () => { flight = null; });
 
