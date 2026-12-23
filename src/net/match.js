@@ -21,9 +21,15 @@ export class Match {
   join(name) {
     if (this.players.size >= RULES.players) return null;
     const used = [...this.players.values()].map((p) => p.color);
-    const p = { id: this.next++, name, color: RULES.colors.find((c) => !used.includes(c)), score: 0, powers: new Powers() };
+    const p = { id: this.next++, name, color: RULES.colors.find((c) => !used.includes(c)), score: 0, life: 0, powers: new Powers() };
     this.players.set(p.id, p); this.spawn(p);
     return p;
+  }
+  // state: x, y, h and then what only the other clients need to draw the car.
+  move(id, life, state) {
+    const p = this.players.get(id);
+    if (!p || p.life !== life || p.hp <= 0) return; // sent before coming back
+    p.state = state; p.pos = { x: state[0], y: state[1], h: state[2] };
   }
   leave(id) { this.players.delete(id); }
 
@@ -31,8 +37,8 @@ export class Match {
     const rivals = [...this.players.values()].filter((o) => o !== p && o.hp > 0);
     const room = ([x, y]) => Math.min(...rivals.map((o) => Math.hypot(o.pos.x - x, o.pos.y - y)));
     const spot = RULES.spawns.reduce((a, b) => (room(b) > room(a) ? b : a));
-    Object.assign(p, { hp: RULES.hp, wait: 0, safe: RULES.protection, pos: { x: spot[0], y: spot[1], h: 0 } });
-    this.events.push({ type: 'spawn', id: p.id, spot });
+    Object.assign(p, { hp: RULES.hp, wait: 0, safe: RULES.protection, life: p.life + 1, state: null, pos: { x: spot[0], y: spot[1], h: 0 } });
+    this.events.push({ type: 'spawn', id: p.id, life: p.life, spot });
   }
 
   hurt(by, p, damage) {
@@ -61,7 +67,7 @@ export class Match {
   }
   use(id, power) {
     const p = this.players.get(id);
-    if (!p || p.hp <= 0 || !p.powers.use(power)) return false;
+    if (!p || p.hp <= 0 || !Object.hasOwn(p.powers.stock, power) || !p.powers.use(power)) return false;
     if (power === 'life') p.hp = RULES.hp;
     return true;
   }
