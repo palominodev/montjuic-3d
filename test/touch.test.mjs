@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REACH, STICK, dragAim, softAim, stickAt } from '../src/drive/touch.js';
+import { REACH, STICK, createTouch, dragAim, softAim, stickAt } from '../src/drive/touch.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
@@ -33,4 +33,14 @@ test('a rival out of reach does not move the crosshair', () => {
 test('the crosshair can always be dragged away from a rival', () => {
   let last = -Infinity;
   for (let x = -REACH; x <= REACH; x += REACH / 50) { const p = softAim({ x, y: 0 }, { x: 0, y: 0 }, 1); assert.ok(p.x > last); last = p.x; }
+});
+test('a tap shorter than a frame still fires once, and a held button goes on until it is released', () => {
+  const on = {}, part = () => ({ style: {}, classList: { add() {}, remove() {} }, setPointerCapture() {}, querySelector: part });
+  const held = new Set(), touch = createTouch({ addEventListener: (type, f) => { on[type] = f; }, querySelector: part }, { held, tap() {}, drag() {} });
+  const key = { ...part(), id: 'rocketKey', dataset: { hold: 'missile' } }; key.closest = () => key;
+  const press = () => on.pointerdown({ target: key, pointerId: 1, preventDefault() {} }), lift = () => on.pointerup({ pointerId: 1 });
+  press(); lift(); assert.ok(held.has('missile'));
+  touch.frame(); assert.ok(!held.has('missile'));
+  press(); touch.frame(); assert.ok(held.has('missile'));
+  lift(); press(); touch.frame(); assert.ok(held.has('missile')); // pressed again within the same frame
 });

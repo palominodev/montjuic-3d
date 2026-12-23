@@ -11,10 +11,10 @@ Approved by the user on 2026-12-23. Branch `feat/celular`, port 4401.
 - Out of scope: internet, vibration, sound, choosing graphics quality.
 
 ## Tasks
-- [ ] T1 Touch rules: stick, drag and soft aim, with tests (S1, S2), inline
-- [ ] T2 Touch controls in drive mode, landscape layout, portrait notice, lighter graphics (S1-S4), inline
-- [ ] T4 Full screen (S5), inline
-- [ ] T3 Check on screen with simulated phones and a match against a computer (S1-S4), inline
+- [x] T1 Touch rules: stick, drag and soft aim, with tests (S1, S2), inline, 414c5f8
+- [x] T2 Touch controls in drive mode, landscape layout, portrait notice, lighter graphics (S1-S4), inline, 414c5f8
+- [x] T4 Full screen (S5), inline, 414c5f8
+- [x] T3 Check on screen with simulated phones and a match against a computer (S1-S4), inline
 
 ## Log
 - L1 "Ahora vamos a trabajar para que se pueda jugar desde el celular."
@@ -22,3 +22,4 @@ Approved by the user on 2026-12-23. Branch `feat/celular`, port 4401.
 - L3 Criteria C1 to C4 (S1 to S4) approved: "dale".
 - L4 "agregale un modo pantalla grande para las partes del navegador no el ocupen espacio en la parte superior"
 - L5 Decision: one car is 880,000 triangles plus its shadow, too many for a phone with four players. On the phone the car is built with less detail; on a computer it is unchanged.
+- L6 Checked with simulated phones (667x331 and 932x430), several fingers at once, and a match of four with a computer. Found and fixed: a tap shorter than a frame did not fire, and full screen asked after building the car could be refused. Computer: same keys, mouse, car detail and shadows. Not checked: a real phone.

@@ -170,14 +170,15 @@ function start() {
   };
   $('full').hidden = !canFill && !(touch && !navigator.standalone); $('fullKey').hidden = !canFill;
   document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; $('full').textContent = on ? 'Salir de pantalla completa' : 'Pantalla completa'; $('fullKey').classList.toggle('on', on); });
-  const enter = (...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); if (touch && canFill && !document.fullscreenElement) fill(); drive.enter(...match); };
-  $('drive').onclick = () => prepare(() => enter());
+  const autofill = () => { if (touch && canFill && !document.fullscreenElement) fill(); }; // at the tap itself: later the browser refuses
+  const enter = (...match) => { select(null); flight = null; tags.domElement.hidden = true; document.activeElement?.blur(); drive.enter(...match); };
+  $('drive').onclick = () => { autofill(); prepare(() => enter()); };
   // The file opened with a double click has no server to play on.
   $('multi').hidden = !location.protocol.startsWith('http');
   $('multi').onclick = () => { $('join').hidden = !$('join').hidden; if (!$('join').hidden) $('name').focus(); };
   const say = (text) => { $('joinText').textContent = text; };
   $('join').onsubmit = (e) => {
-    e.preventDefault(); say('');
+    e.preventDefault(); say(''); autofill();
     prepare(() => {
       let playing = false;
       connect($('name').value, {

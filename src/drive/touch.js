@@ -21,7 +21,7 @@ export function softAim({ x, y }, t, aspect) {
 
 // root holds #stickZone, #aimZone and the buttons: data-hold is kept in held while pressed, data-tap is told once.
 export function createTouch(root, { held, tap, drag }) {
-  const fingers = new Map(), stick = root.querySelector('#stick'), knob = stick.querySelector('i');
+  const fingers = new Map(), lifted = new Set(), stick = root.querySelector('#stick'), knob = stick.querySelector('i');
   const state = { steer: 0, throttle: 0 };
   function lean(dx, dy) {
     Object.assign(state, stickAt(dx, dy));
@@ -33,7 +33,7 @@ export function createTouch(root, { held, tap, drag }) {
     const f = fingers.get(e.pointerId);
     if (!f) return;
     fingers.delete(e.pointerId); f.el.classList.remove('down');
-    if (f.stick) centre(); else if (f.el.dataset.hold) held.delete(f.el.dataset.hold);
+    if (f.stick) centre(); else if (f.el.dataset.hold) lifted.add(f.el.dataset.hold);
   }
   root.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('[data-hold],[data-tap],#stickZone,#aimZone');
@@ -45,7 +45,7 @@ export function createTouch(root, { held, tap, drag }) {
     if (isStick) {
       const b = stick.getBoundingClientRect(); // the stick comes to the thumb
       stick.style.transform = `translate(${e.clientX - b.x - b.width / 2}px,${e.clientY - b.y - b.height / 2}px)`;
-    } else if (el.dataset.hold) held.add(el.dataset.hold); else if (el.dataset.tap) tap(el.dataset.tap);
+    } else if (el.dataset.hold) { held.add(el.dataset.hold); lifted.delete(el.dataset.hold); } else if (el.dataset.tap) tap(el.dataset.tap);
   });
   // Every finger but the one on the stick aims, also while it holds a button.
   root.addEventListener('pointermove', (e) => {
@@ -58,6 +58,8 @@ export function createTouch(root, { held, tap, drag }) {
   root.addEventListener('pointerup', lift); root.addEventListener('pointercancel', lift);
   return {
     state,
-    reset() { for (const { el } of fingers.values()) el.classList.remove('down'); fingers.clear(); centre(); },
+    // After each frame, so that a tap shorter than one still counts.
+    frame() { for (const k of lifted) held.delete(k); lifted.clear(); },
+    reset() { for (const { el } of fingers.values()) el.classList.remove('down'); fingers.clear(); lifted.clear(); centre(); },
   };
 }

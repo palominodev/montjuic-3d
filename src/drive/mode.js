@@ -303,7 +303,7 @@ export function createDrive({ scene, camera, sun, renderer, controls, field, for
       gun.update(dt); rockets.update(dt);
       if (play.alive && (held.has('gun') || held.has('click'))) shoot();
       if (play.alive && (held.has('missile') || held.has('click2'))) launch();
-      fly(dt); watchMines(dt);
+      fingers.frame(); fly(dt); watchMines(dt);
       dust += Math.abs(car.speed) * dt;
       if (car.grounded && dust > 3) {
         dust = 0; const b = WHEELBASE / 2 + 0.3, x = car.x - Math.cos(car.yaw) * b, y = car.y - Math.sin(car.yaw) * b;
