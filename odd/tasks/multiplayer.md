@@ -18,7 +18,7 @@ Approved by the user on 2026-12-23. Branch `feat/multijugador`, port 4401.
 - [x] T2 Match rules: health, damage, respawn, points, end of match (S3, S4, S6), inline, a22f718
 - [x] T3 Server and messages: join, full match, relay, leave, shared pickups (S1, S2, S6), inline, 9bef79c
 - [x] T4 Client: join screen, rival cars, health, table and result (S1-S7), inline, 2c87d81
-- [ ] T5 Two players at once on screen, full tests, build (S1-S7), inline
+- [x] T5 Two players at once on screen, full tests, build (S1-S7), inline, checked at 0747238
 
 ## Log
 - L1 "Vamos a agregar el modo multijugador. Que opciones tengo?"
@@ -28,3 +28,4 @@ Approved by the user on 2026-12-23. Branch `feat/multijugador`, port 4401.
 - L5 "ese dura 1min": the locator lasts 60 s.
 - L6 Checked with two browsers: join, names, bullets, missile, mine, respawn, locator, invisibility, full match, leaving and lost connection. Respawn points moved away from pickups, which were being collected on arrival.
 - L7 Independent check found 8 faults, each reproduced and fixed: malformed number stopped the server, mines unseen by late players, rival copied while the player was invisible, respawn at the same point, unstable test, clock kept after everybody left, winner without name, busy port. In "Conducir" 24 arrows piled up at the edge, so only the nearest stays.
+- L8 Final check on screen: late join, invisibility against auto aim, names and locator, result, and "Conducir" from the file. Not checked: two different computers, four cars drawn at once.
