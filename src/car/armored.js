@@ -130,7 +130,7 @@ function nose(p) {
   for (const x of [0.4, 0.5, 0.7, 0.8]) for (const y of [0.54, 0.62]) p.both('steel', rivet(0.012).translate(x, y, beam(0.4) + 0.042));
   p.both('iron', box(0.19, 0.19, 0.07, 0.02).translate(0.6, 0.585, beam(0.4) + 0.05)); minigun(p, place(0.6, 0.585, 2.58, true), 0.056, 0.46);
   // Splitter
-  p.both('carbon', at(sheet([[0, 0], [0, 0.32], [0.62, 0.27], [0.93, 0.13], [1.0, -0.22], [0.94, -0.24], [0.88, 0]], 0.022).rotateX(Math.PI / 2), 0, 0.31, NOSE_Z)); p.both('plate', side([[2.3, 0.3], [2.62, 0.3], [2.58, 0.36], [2.3, 0.42]], 0.93, 0.02));
+  p.both('plate', at(sheet([[0, 0], [0, 0.32], [0.62, 0.27], [0.93, 0.13], [1.0, -0.22], [0.94, -0.24], [0.88, 0]], 0.022).rotateX(Math.PI / 2), 0, 0.31, NOSE_Z)); p.both('plate', side([[2.3, 0.3], [2.62, 0.3], [2.58, 0.36], [2.3, 0.42]], 0.93, 0.02));
   // Bull bar: two bent uprights, tubes, skid plate and two round lamps
   p.both('plate', side([[2.5, 0.25], [2.72, 0.22], [2.8, 0.34], [2.76, 0.6], [2.72, 0.92], [2.62, 0.95], [2.6, 0.9], [2.67, 0.62], [2.68, 0.4], [2.5, 0.34]], 0.4, 0.045));
   for (const y of [0.3, 0.45, 0.62, 0.78]) p.both('steel', rivet(0.012).translate(0.408, y, y < 0.4 ? 2.72 : 2.72));

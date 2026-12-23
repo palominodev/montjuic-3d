@@ -12,9 +12,10 @@ A second car to choose, modelled on the user's reference image. Same rules as th
 - [x] T1 Chosen car travels through the match rules and server, with tests (S4)
 - [x] T2 Armored car model, with tests for tint and muzzles (S2-S4)
 - [x] T3 Drive mode, power-up looks and rivals work with either car (S3, S4)
-- [ ] T4 Car choice in the menu (S1)
+- [x] T4 Car choice in the menu (S1)
 
 ## Log
 - L1 "crea este otro diseño de carro." (with a reference image)
 - L2 User answers: choose between both cars; the player's colour goes on the stripes; it fights the same, only the look changes.
 - L3 "dale, procede" to criteria C1-C4 (S1-S4).
+- L4 Checked on screen: menu, solo drive with both cars, leaving while invisible and changing car, and a three player match (61 fps). The yellow car's geometry is identical to the one before this work.
